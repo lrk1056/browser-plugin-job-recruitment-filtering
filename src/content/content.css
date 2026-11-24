@@ -1,0 +1,137 @@
+/**
+ * content script 专属样式，全部以中性的 jk- 前缀作用域化，
+ * 不影响页面其它元素，也不向页面暴露扩展意图。
+ */
+
+/* 隐藏被过滤的卡片：inline display:none + 该 class 双重保险，避免页面样式覆盖。 */
+.jk-hidden-card {
+  display: none !important;
+}
+
+/* 悬浮操作区（图标 + 文字横排）：默认透明且不可点击，鼠标进入卡片后淡入。
+ * 定位在卡片右侧中部（top:50% + translateY(-50%) 垂直居中），避开右上角薪资区；
+ * 两个操作项同一行水平排列，flex-wrap:nowrap 保证任何状态下都不换行。
+ * 入场动画沿用 translateX 位移，避免覆盖垂直居中的 translateY。 */
+.jk-actions {
+  position: absolute;
+  top: 50%;
+  right: 6px;
+  z-index: 10000;
+  display: flex;
+  flex-direction: row;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 6px;
+  opacity: 0;
+  transform: translate(4px, -50%);
+  pointer-events: none;
+  transition: opacity 0.16s ease, transform 0.16s ease;
+}
+
+[data-jk-card]:hover > .jk-actions,
+[data-jk-card]:focus-within > .jk-actions {
+  opacity: 1;
+  transform: translate(0, -50%);
+  pointer-events: auto;
+}
+
+/* 按钮视觉贴近 BOSS 轻量风格：白底、蓝字、细边框、轻阴影。
+ * inline-flex + align-items:center 让图标与文字同一行垂直居中对齐；
+ * white-space:nowrap + flex-shrink:0 保证文案与图标在各状态下都不换行、不被压缩。 */
+.jk-action-btn {
+  appearance: none;
+  -webkit-appearance: none;
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex: 0 0 auto;
+  margin: 0;
+  padding: 6px 9px;
+  border: 1px solid #d9e2f2;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.97);
+  color: #2563eb;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.2;
+  white-space: nowrap;
+  cursor: pointer;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.14);
+  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+/* 图标用内联 SVG（data URI）+ mask，颜色取 currentColor：
+ * 默认态跟随蓝/红文字，hover 态随文字转白，各状态下图标与文字配色始终一致；
+ * 不引入任何外部请求；两个动作各用一枚语义图标，风格与尺寸统一。 */
+.jk-action-btn::before {
+  content: '';
+  display: inline-block;
+  flex: 0 0 auto;
+  width: 13px;
+  height: 13px;
+  background-color: currentColor;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  -webkit-mask-position: center;
+  mask-position: center;
+  -webkit-mask-size: contain;
+  mask-size: contain;
+}
+
+/* 公司：建筑轮廓。 */
+.jk-action-btn[data-jk-action="company"]::before {
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='4' y='3' width='16' height='18' rx='1'/%3E%3Cpath d='M9 7h1M14 7h1M9 11h1M14 11h1M9 15h1M14 15h1M10 21v-3h4v3'/%3E%3C/svg%3E");
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='4' y='3' width='16' height='18' rx='1'/%3E%3Cpath d='M9 7h1M14 7h1M9 11h1M14 11h1M9 15h1M14 15h1M10 21v-3h4v3'/%3E%3C/svg%3E");
+}
+
+/* 岗位：文档轮廓。 */
+.jk-action-btn[data-jk-action="job"]::before {
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 3h8l4 4v14H6z'/%3E%3Cpath d='M14 3v4h4M9 12h6M9 16h6'/%3E%3C/svg%3E");
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 3h8l4 4v14H6z'/%3E%3Cpath d='M14 3v4h4M9 12h6M9 16h6'/%3E%3C/svg%3E");
+}
+
+.jk-action-btn:hover {
+  background: #2563eb;
+  border-color: #2563eb;
+  color: #ffffff;
+  box-shadow: 0 4px 12px rgba(37, 99, 235, 0.32);
+}
+
+.jk-action-btn:active {
+  transform: translateY(1px);
+}
+
+.jk-action-btn-danger {
+  color: #dc2626;
+  border-color: #f3d1d1;
+}
+
+.jk-action-btn-danger:hover {
+  background: #dc2626;
+  border-color: #dc2626;
+  color: #ffffff;
+  box-shadow: 0 4px 12px rgba(220, 38, 38, 0.3);
+}
+
+/* 操作成功提示 */
+.jk-toast {
+  position: fixed;
+  top: 24px;
+  left: 50%;
+  z-index: 10000;
+  display: none;
+  max-width: 80vw;
+  padding: 10px 16px;
+  transform: translateX(-50%);
+  border-radius: 8px;
+  background: rgba(17, 24, 39, 0.94);
+  color: #ffffff;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+  font-size: 13px;
+  line-height: 1.5;
+  text-align: center;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.22);
+  pointer-events: none;
+}

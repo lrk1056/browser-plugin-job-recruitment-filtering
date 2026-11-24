@@ -1,0 +1,642 @@
+/* 独立管理页样式：四 Tab（公司 / 岗位名称关键字 / 岗位 / 备份）、宽表格、清晰层级、响应式；命名统一用中性前缀 jk- */
+:root {
+  --jk-primary: #2563eb;
+  --jk-primary-dark: #1d4ed8;
+  --jk-danger: #dc2626;
+  --jk-text: #1f2937;
+  --jk-muted: #6b7280;
+  --jk-border: #e5e7eb;
+  --jk-surface: #ffffff;
+  --jk-background: #f4f6fb;
+  --jk-radius: 12px;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  min-height: 100vh;
+  background: var(--jk-background);
+  color: var(--jk-text);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+/* 顶部标题区 */
+.jk-header {
+  padding: 22px 32px;
+  background: linear-gradient(135deg, #2563eb 0%, #3b82f6 100%);
+  color: #ffffff;
+}
+
+.jk-header-copy h1 {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: 0.3px;
+}
+
+.jk-header-copy p {
+  margin: 6px 0 0;
+  font-size: 12px;
+  opacity: 0.85;
+}
+
+/* 状态条 */
+.jk-status {
+  display: none;
+  margin: 16px 32px 0;
+  padding: 10px 14px;
+  border-radius: 8px;
+  background: #e8f0fe;
+  color: #1d4ed8;
+  font-size: 13px;
+  word-break: break-all;
+}
+
+.jk-status.visible {
+  display: block;
+}
+
+.jk-status.jk-status-error {
+  background: #fef2f2;
+  color: var(--jk-danger);
+}
+
+.jk-status.jk-status-success {
+  background: #ecfdf5;
+  color: #047857;
+}
+
+/* 主体 */
+.jk-main {
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 20px 32px 40px;
+}
+
+.jk-section {
+  margin-bottom: 16px;
+  padding: 18px 20px;
+  border: 1px solid var(--jk-border);
+  border-radius: var(--jk-radius);
+  background: var(--jk-surface);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+}
+
+.jk-section-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.jk-section-head h2 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.jk-subtitle {
+  margin: 3px 0 0;
+  color: var(--jk-muted);
+  font-size: 12px;
+}
+
+.jk-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 32px;
+  height: 26px;
+  padding: 0 10px;
+  border-radius: 999px;
+  background: #eef2f7;
+  color: #475569;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* ── 四 Tab 栏 ──────────────────────────────────────────────────── */
+.jk-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 0 0 14px;
+  border-bottom: 1px solid var(--jk-border);
+}
+
+.jk-tab {
+  appearance: none;
+  border: 1px solid transparent;
+  border-bottom: 2px solid transparent;
+  border-radius: 8px 8px 0 0;
+  background: transparent;
+  padding: 10px 18px;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--jk-muted);
+  cursor: pointer;
+  transition: color 0.15s ease, border-color 0.15s ease, background 0.15s ease;
+}
+
+.jk-tab:hover {
+  color: var(--jk-primary);
+  background: #f8fafc;
+}
+
+.jk-tab.is-active {
+  color: var(--jk-primary);
+  border-bottom-color: var(--jk-primary);
+  background: #ffffff;
+  font-weight: 600;
+}
+
+.jk-tab:focus-visible {
+  outline: 2px solid var(--jk-primary);
+  outline-offset: -2px;
+}
+
+/* 面板：hidden 必须显式生效，避免被 .jk-section 的布局规则覆盖 */
+.jk-panel[hidden] {
+  display: none;
+}
+
+/* 每个 Tab 独立滚动容器：切 Tab 时保存 / 恢复各自的 scrollTop */
+.jk-panel-scroll {
+  max-height: calc(100vh - 300px);
+  min-height: 220px;
+  overflow-y: auto;
+  padding-right: 6px;
+}
+
+/* 筛选区 */
+.jk-filter-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(180px, 1fr)) auto;
+  align-items: end;
+  gap: 12px;
+}
+
+/* 岗位 Tab 多一个筛选词（公司 + 岗位） */
+.jk-filter-grid-job {
+  grid-template-columns: repeat(4, minmax(150px, 1fr)) auto;
+}
+
+.jk-field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.jk-field span {
+  color: #475569;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.jk-field select,
+.jk-field input,
+.jk-inline input {
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  outline: 0;
+  background: #ffffff;
+  font: inherit;
+  color: var(--jk-text);
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.jk-field select:focus,
+.jk-field input:focus,
+.jk-inline input:focus {
+  border-color: var(--jk-primary);
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.14);
+}
+
+/* 按钮 */
+.jk-btn {
+  appearance: none;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  padding: 8px 14px;
+  font: inherit;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.jk-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.jk-btn-primary {
+  background: var(--jk-primary);
+  color: #ffffff;
+}
+
+.jk-btn-primary:hover {
+  background: var(--jk-primary-dark);
+}
+
+.jk-btn-ghost {
+  border-color: var(--jk-border);
+  background: #ffffff;
+  color: #475569;
+}
+
+.jk-btn-ghost:hover:not(:disabled) {
+  border-color: var(--jk-primary);
+  color: var(--jk-primary);
+}
+
+.jk-btn-danger-ghost {
+  border-color: #fecaca;
+  background: #ffffff;
+  color: var(--jk-danger);
+}
+
+.jk-btn-danger-ghost:hover {
+  background: #fef2f2;
+}
+
+.jk-btn-danger-ghost.confirming {
+  background: var(--jk-danger);
+  color: #ffffff;
+  font-weight: 700;
+}
+
+.jk-btn-delete {
+  padding: 4px 10px;
+  border-color: #fecaca;
+  background: #ffffff;
+  color: var(--jk-danger);
+  font-size: 12px;
+}
+
+.jk-btn-delete:hover {
+  background: #fef2f2;
+}
+
+/* 维护工具条 */
+.jk-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.jk-toolbar-company,
+.jk-toolbar-job {
+  margin-top: 16px;
+}
+
+.jk-toolbar-job {
+  justify-content: flex-start;
+}
+
+.jk-inline {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.jk-inline input {
+  width: 260px;
+}
+
+/* 岗位名称关键字黑名单：工具栏与可删除 chip 列表 */
+.jk-toolbar-keyword {
+  margin-top: 16px;
+}
+
+.jk-keyword-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-height: 40px;
+}
+
+.jk-keyword-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  padding: 4px 5px 4px 12px;
+  border: 1px solid #dbeafe;
+  border-radius: 999px;
+  background: #f0f6ff;
+  color: #1d4ed8;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.jk-keyword-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.jk-keyword-remove {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: #3b82f6;
+  font: inherit;
+  font-size: 15px;
+  line-height: 1;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.jk-keyword-remove:hover {
+  background: #dbeafe;
+  color: #1d4ed8;
+}
+
+.jk-keyword-remove:focus-visible {
+  outline: 2px solid var(--jk-primary);
+  outline-offset: 1px;
+}
+
+/* 集中列表表格 */
+.jk-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  border: 1px solid var(--jk-border);
+  border-radius: 8px;
+}
+
+.jk-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.jk-table th,
+.jk-table td {
+  padding: 10px 12px;
+  text-align: left;
+  border-bottom: 1px solid #f1f5f9;
+  white-space: nowrap;
+}
+
+.jk-table th {
+  position: sticky;
+  top: 0;
+  background: #f8fafc;
+  color: #475569;
+  font-weight: 600;
+  font-size: 12px;
+}
+
+.jk-table tbody tr:nth-child(even) {
+  background: #fbfcfe;
+}
+
+.jk-table tbody tr:hover {
+  background: #f1f5f9;
+}
+
+.jk-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.jk-tag {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.jk-tag-company {
+  background: #e8f0fe;
+  color: #1d4ed8;
+}
+
+.jk-tag-job {
+  background: #fef3c7;
+  color: #b45309;
+}
+
+.jk-name {
+  font-weight: 500;
+}
+
+.jk-muted {
+  color: var(--jk-muted);
+}
+
+.jk-sub {
+  color: var(--jk-muted);
+  font-weight: 400;
+}
+
+.jk-empty {
+  padding: 28px 12px;
+  color: #94a3b8;
+  font-size: 13px;
+  text-align: center;
+}
+
+/* 两张独立表格：公司与岗位分别位于各自 Tab，彼此留出清晰间距 */
+.jk-tables {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+
+.jk-table-section {
+  min-width: 0;
+  margin-top: 18px;
+}
+
+/* hidden 切换表格容器时显式声明，避免被布局规则覆盖 */
+.jk-table-section[hidden] {
+  display: none;
+}
+
+.jk-table-heading {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+
+.jk-table-heading h3 {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.jk-table-heading .jk-badge {
+  height: 22px;
+  min-width: 26px;
+}
+
+/* 岗位表列较多，保持不换行，由 jk-table-wrap 提供横向滚动 */
+.jk-table-job th,
+.jk-table-job td {
+  white-space: nowrap;
+}
+
+/* 表内空状态：虚线框与上方汇总空提示区分开 */
+.jk-tables .jk-empty {
+  padding: 14px 12px;
+  border: 1px dashed var(--jk-border);
+  border-radius: 8px;
+}
+
+/* ── 分页：每 Tab 独立 ──────────────────────────────────────────── */
+.jk-pager {
+  display: flex;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: 8px 10px;
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid #f1f5f9;
+}
+
+.jk-pager-size {
+  width: 116px;
+}
+
+.jk-page-info {
+  margin-right: auto;
+  padding-bottom: 8px;
+  color: var(--jk-muted);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+/* 备份与恢复 */
+.jk-backup-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 10px;
+}
+
+.jk-backup-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid #f1f5f9;
+  border-radius: 8px;
+  background: #fbfcfe;
+}
+
+.jk-backup-name {
+  color: #475569;
+  font-size: 13px;
+}
+
+.jk-backup-actions {
+  display: flex;
+  gap: 6px;
+}
+
+/* 卸载前手动备份提醒：浅色信息提示（浅底 + 蓝色左边框 + 深色文字），非危险语义 */
+.jk-backup-notice {
+  margin: 12px 0 0;
+  padding: 10px 14px;
+  border: 1px solid #dbeafe;
+  border-left: 4px solid var(--jk-primary);
+  border-radius: 8px;
+  background: #f0f6ff;
+  color: #334155;
+  font-size: 12px;
+  line-height: 1.7;
+}
+
+.jk-footer {
+  padding: 6px 2px 0;
+  color: #94a3b8;
+  font-size: 11px;
+  text-align: center;
+}
+
+/* 细滚动条 */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-thumb {
+  border-radius: 4px;
+  background: #cbd5e1;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+/* 响应式：窄屏下筛选与工具条改为单列，表格保持横向滚动 */
+@media (max-width: 860px) {
+  .jk-header,
+  .jk-main,
+  .jk-status {
+    padding-left: 16px;
+    padding-right: 16px;
+    margin-left: 0;
+    margin-right: 0;
+  }
+
+  .jk-filter-grid,
+  .jk-filter-grid-job {
+    grid-template-columns: 1fr;
+  }
+
+  .jk-tab {
+    padding: 9px 12px;
+    font-size: 13px;
+  }
+
+  .jk-toolbar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .jk-inline {
+    flex-wrap: wrap;
+  }
+
+  .jk-inline input {
+    width: 100%;
+  }
+
+  /* 窄屏下缩小两表间距，表格仍由 jk-table-wrap 横向滚动 */
+  .jk-table-section {
+    margin-top: 14px;
+  }
+
+  .jk-page-info {
+    margin-right: 0;
+  }
+}

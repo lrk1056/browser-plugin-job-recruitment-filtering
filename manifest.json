@@ -1,0 +1,45 @@
+{
+  "manifest_version": 3,
+  "name": "BOSS直聘职位过滤助手",
+  "short_name": "职位过滤助手",
+  "version": "1.0.0",
+  "description": "在 BOSS 直聘职位列表页通过展示层 DOM 过滤低薪职位、屏蔽公司与岗位，不拦截或篡改任何网络请求。",
+  "permissions": ["storage"],
+  "action": {
+    "default_popup": "src/popup/popup.html",
+    "default_title": "BOSS直聘职位过滤助手",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "48": "icons/icon48.png",
+      "128": "icons/icon128.png"
+    }
+  },
+  "options_ui": {
+    "page": "src/manage/manage.html",
+    "open_in_tab": true
+  },
+  "icons": {
+    "16": "icons/icon16.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://www.zhipin.com/web/geek/jobs*",
+        "https://www.zhipin.com/web/geek/recommend*"
+      ],
+      "js": [
+        "src/core/font.js",
+        "src/core/salary.js",
+        "src/core/fields.js",
+        "src/core/blacklist.js",
+        "src/core/storage.js",
+        "src/content/content.js"
+      ],
+      "css": ["src/content/content.css"],
+      "run_at": "document_idle",
+      "all_frames": false
+    }
+  ]
+}

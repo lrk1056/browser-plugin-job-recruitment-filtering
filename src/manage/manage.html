@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>黑名单管理</title>
+  <link rel="stylesheet" href="manage.css">
+</head>
+<body>
+  <header class="jk-header">
+    <div class="jk-header-copy">
+      <h1>黑名单管理</h1>
+      <p>集中查看与维护公司黑名单、岗位名称关键字黑名单、岗位黑名单；数据仅保存在本机浏览器，不联网</p>
+    </div>
+  </header>
+
+  <div id="jkStatus" class="jk-status" role="status" aria-live="polite"></div>
+
+  <main class="jk-main">
+    <!-- 四 Tab：列表页（公司 / 岗位名称关键字 / 岗位）与备份页彻底分离。切换只切换面板可见性，不读写任何数据。 -->
+    <div class="jk-tabs" role="tablist" aria-label="黑名单管理分区">
+      <button type="button" id="jkTabCompany" class="jk-tab is-active" role="tab"
+              aria-selected="true" aria-controls="jkPanelCompany" data-tab="company">公司黑名单</button>
+      <button type="button" id="jkTabKeyword" class="jk-tab" role="tab" aria-selected="false" aria-controls="jkPanelKeyword" data-tab="keyword" tabindex="-1">岗位名称关键字黑名单</button>
+      <button type="button" id="jkTabJob" class="jk-tab" role="tab"
+              aria-selected="false" aria-controls="jkPanelJob" data-tab="job" tabindex="-1">岗位黑名单</button>
+      <button type="button" id="jkTabBackup" class="jk-tab" role="tab"
+              aria-selected="false" aria-controls="jkPanelBackup" data-tab="backup" tabindex="-1">备份与恢复</button>
+    </div>
+
+    <!-- jkRows 仍是所有删除事件委托的共同祖先：四个 Tab 面板（含关键字面板）都在这里。 -->
+    <div id="jkRows" class="jk-tables">
+
+      <!-- ── Tab 1：公司黑名单 ───────────────────────────────────────── -->
+      <section id="jkPanelCompany" class="jk-panel jk-section" role="tabpanel"
+               aria-labelledby="jkTabCompany" data-tab-panel="company">
+        <!-- 每个 Tab 有独立滚动容器，scrollTop 由内存状态保存，切回时恢复 -->
+        <div id="jkCompanyScroll" class="jk-panel-scroll">
+          <div class="jk-section-head">
+            <div>
+              <h2>公司黑名单</h2>
+              <p class="jk-subtitle">筛选 / 排序 / 分页仅影响展示，不会修改存储数据</p>
+            </div>
+            <span id="jkCompanyListCount" class="jk-badge">当前显示 0 / 共 0 条</span>
+          </div>
+
+          <div class="jk-filter-grid jk-filter-grid-company">
+            <label class="jk-field">
+              <span>公司名称包含</span>
+              <input type="text" id="jkFilterCompany" placeholder="包含匹配，忽略大小写与空白" maxlength="80">
+            </label>
+            <label class="jk-field">
+              <span>排序字段</span>
+              <select id="jkCompanySortField">
+                <option value="createdAt">加入时间</option>
+                <option value="name">公司名称</option>
+              </select>
+            </label>
+            <label class="jk-field">
+              <span>排序方向</span>
+              <select id="jkCompanySortDir">
+                <option value="desc">降序</option>
+                <option value="asc">升序</option>
+              </select>
+            </label>
+            <button type="button" id="jkCompanyResetFilter" class="jk-btn jk-btn-ghost">重置筛选</button>
+          </div>
+
+          <!-- 维护：手动添加公司、二次确认清空（公司 Tab 独有） -->
+          <div class="jk-toolbar jk-toolbar-company">
+            <div class="jk-inline">
+              <input type="text" id="jkCompanyInput" placeholder="输入公司名，回车添加" maxlength="80">
+              <button type="button" id="jkAddCompany" class="jk-btn jk-btn-primary">添加公司到黑名单</button>
+            </div>
+            <div class="jk-inline">
+              <button type="button" id="jkClearCompanies" class="jk-btn jk-btn-danger-ghost">清空公司黑名单</button>
+            </div>
+          </div>
+
+          <div id="jkCompanySection" class="jk-table-section">
+            <div class="jk-table-heading">
+              <h3>公司黑名单</h3>
+              <span id="jkCompanyCount" class="jk-badge">0</span>
+            </div>
+            <div class="jk-table-wrap">
+              <table class="jk-table">
+                <thead>
+                  <tr>
+                    <th>公司名称</th>
+                    <th>来源</th>
+                    <th>加入时间</th>
+                    <th>操作</th>
+                  </tr>
+                </thead>
+                <tbody id="jkCompanyRows"></tbody>
+              </table>
+            </div>
+            <div id="jkCompanyEmpty" class="jk-empty" hidden>暂无公司记录，可在卡片上点「屏蔽此公司」或在上方手动添加</div>
+          </div>
+
+          <div class="jk-pager">
+            <label class="jk-field jk-pager-size">
+              <span>每页条数</span>
+              <select id="jkCompanyPageSize">
+                <option value="10">10 条</option>
+                <option value="20" selected>20 条</option>
+                <option value="50">50 条</option>
+                <option value="all">全部</option>
+              </select>
+            </label>
+            <span id="jkCompanyPageInfo" class="jk-page-info">第 1 / 1 页</span>
+            <button type="button" id="jkCompanyPrevPage" class="jk-btn jk-btn-ghost" disabled>上一页</button>
+            <button type="button" id="jkCompanyNextPage" class="jk-btn jk-btn-ghost" disabled>下一页</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ── Tab 2：岗位名称关键字黑名单 ─────────────────────────────── -->
+      <section id="jkPanelKeyword" class="jk-panel jk-section" role="tabpanel" aria-labelledby="jkTabKeyword" data-tab-panel="keyword" hidden>
+        <div id="jkKeywordScroll" class="jk-panel-scroll">
+          <div class="jk-section-head"><div><h2>岗位名称关键字黑名单</h2><p class="jk-subtitle">岗位名称包含任一关键词即自动过滤；默认关键词：外包、外派、培训</p></div><span id="jkKeywordCount" class="jk-badge">0</span></div>
+          <div class="jk-toolbar jk-toolbar-keyword">
+            <div class="jk-inline"><input type="text" id="jkKeywordInput" placeholder="输入关键词，回车添加" maxlength="40"><button type="button" id="jkAddKeyword" class="jk-btn jk-btn-primary">添加关键词</button></div>
+            <div class="jk-inline"><button type="button" id="jkResetKeywords" class="jk-btn jk-btn-ghost">恢复默认</button><button type="button" id="jkClearKeywords" class="jk-btn jk-btn-danger-ghost">清空关键词</button></div>
+          </div>
+          <div id="jkKeywordSection" class="jk-table-section">
+            <div class="jk-table-heading"><h3>当前关键词</h3></div>
+            <div id="jkKeywordList" class="jk-keyword-list"></div>
+            <div id="jkKeywordEmpty" class="jk-empty" hidden>暂无关键词，岗位名称将不按关键词过滤</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ── Tab 3：岗位黑名单 ───────────────────────────────────────── -->
+      <section id="jkPanelJob" class="jk-panel jk-section" role="tabpanel"
+               aria-labelledby="jkTabJob" data-tab-panel="job" hidden>
+        <div id="jkJobScroll" class="jk-panel-scroll">
+          <div class="jk-section-head">
+            <div>
+              <h2>岗位黑名单</h2>
+              <p class="jk-subtitle">筛选 / 排序 / 分页仅影响展示；薪资下限只参与排序，不参与筛选</p>
+            </div>
+            <span id="jkJobListCount" class="jk-badge">当前显示 0 / 共 0 条</span>
+          </div>
+
+          <div class="jk-filter-grid jk-filter-grid-job">
+            <label class="jk-field">
+              <span>公司名称包含</span>
+              <input type="text" id="jkJobFilterCompany" placeholder="包含匹配，忽略大小写与空白" maxlength="80">
+            </label>
+            <label class="jk-field">
+              <span>岗位名称包含</span>
+              <input type="text" id="jkFilterTitle" placeholder="包含匹配，忽略大小写与空白" maxlength="80">
+            </label>
+            <label class="jk-field">
+              <span>排序字段</span>
+              <select id="jkJobSortField">
+                <option value="createdAt">加入时间</option>
+                <option value="title">岗位名称</option>
+                <option value="company">公司</option>
+                <option value="salaryLower">薪资下限</option>
+              </select>
+            </label>
+            <label class="jk-field">
+              <span>排序方向</span>
+              <select id="jkJobSortDir">
+                <option value="desc">降序</option>
+                <option value="asc">升序</option>
+              </select>
+            </label>
+            <button type="button" id="jkJobResetFilter" class="jk-btn jk-btn-ghost">重置筛选</button>
+          </div>
+
+          <div class="jk-toolbar jk-toolbar-job">
+            <div class="jk-inline">
+              <button type="button" id="jkClearJobs" class="jk-btn jk-btn-danger-ghost">清空岗位黑名单</button>
+            </div>
+          </div>
+
+          <div id="jkJobSection" class="jk-table-section">
+            <div class="jk-table-heading">
+              <h3>岗位黑名单</h3>
+              <span id="jkJobCount" class="jk-badge">0</span>
+            </div>
+            <div class="jk-table-wrap">
+              <table class="jk-table jk-table-job">
+                <thead>
+                  <tr>
+                    <th>岗位名称</th>
+                    <th>公司</th>
+                    <th>地点</th>
+                    <th>屏蔽时薪资</th>
+                    <th>来源</th>
+                    <th>加入时间</th>
+                    <th>操作</th>
+                  </tr>
+                </thead>
+                <tbody id="jkJobRows"></tbody>
+              </table>
+            </div>
+            <div id="jkJobEmpty" class="jk-empty" hidden>暂无岗位记录，可在职位卡片上点「屏蔽此岗位」添加</div>
+          </div>
+
+          <div class="jk-pager">
+            <label class="jk-field jk-pager-size">
+              <span>每页条数</span>
+              <select id="jkJobPageSize">
+                <option value="10">10 条</option>
+                <option value="20" selected>20 条</option>
+                <option value="50">50 条</option>
+                <option value="all">全部</option>
+              </select>
+            </label>
+            <span id="jkJobPageInfo" class="jk-page-info">第 1 / 1 页</span>
+            <button type="button" id="jkJobPrevPage" class="jk-btn jk-btn-ghost" disabled>上一页</button>
+            <button type="button" id="jkJobNextPage" class="jk-btn jk-btn-ghost" disabled>下一页</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ── Tab 4：备份与恢复（两类导入导出与卸载前手动备份提醒只在这里） ── -->
+      <section id="jkPanelBackup" class="jk-panel jk-section" role="tabpanel"
+               aria-labelledby="jkTabBackup" data-tab-panel="backup" hidden>
+        <div id="jkBackupScroll" class="jk-panel-scroll">
+          <div class="jk-section-head">
+            <div>
+              <h2>备份与恢复</h2>
+              <p class="jk-subtitle">JSON 导入为合并去重，不会覆盖已有数据</p>
+            </div>
+          </div>
+          <div class="jk-backup-grid">
+            <div class="jk-backup-item">
+              <span class="jk-backup-name">公司黑名单</span>
+              <div class="jk-backup-actions">
+                <button type="button" id="jkExportCompanies" class="jk-btn jk-btn-ghost">导出</button>
+                <button type="button" id="jkImportCompanies" class="jk-btn jk-btn-ghost">导入</button>
+                <input type="file" id="jkImportCompaniesFile" accept=".json,application/json" hidden>
+              </div>
+            </div>
+            <div class="jk-backup-item">
+              <span class="jk-backup-name">职位黑名单</span>
+              <div class="jk-backup-actions">
+                <button type="button" id="jkExportJobs" class="jk-btn jk-btn-ghost">导出</button>
+                <button type="button" id="jkImportJobs" class="jk-btn jk-btn-ghost">导入</button>
+                <input type="file" id="jkImportJobsFile" accept=".json,application/json" hidden>
+              </div>
+            </div>
+          </div>
+          <!-- 卸载前手动备份提醒：纯静态文案，无按钮、无弹窗、不读数据、不绑定事件 -->
+          <p id="jkBackupNotice" class="jk-backup-notice">温馨提示：卸载插件前，请先手动导出「公司黑名单」和「职位黑名单」备份。卸载后本机数据会被浏览器一并清除，且无法在卸载过程中导出，重装后可用上方「导入」恢复。</p>
+        </div>
+      </section>
+    </div>
+
+    <footer class="jk-footer">数据存储在本机浏览器中 · 不联网 · 不调用任何官方接口</footer>
+  </main>
+
+  <!-- 核心模块与管理页逻辑：经典脚本，按依赖顺序加载；font.js 提供薪资字体解码 -->
+  <script src="../core/font.js"></script>
+  <script src="../core/salary.js"></script>
+  <script src="../core/fields.js"></script>
+  <script src="../core/blacklist.js"></script>
+  <script src="../core/storage.js"></script>
+  <script src="manage.js"></script>
+</body>
+</html>

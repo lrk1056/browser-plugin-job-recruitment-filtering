@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>BOSS直聘职位过滤助手</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <header class="popup-header">
+    <div class="header-copy">
+      <h1>BOSS直聘职位过滤助手</h1>
+      <p>仅隐藏列表中的职位卡片，不干预网络请求</p>
+    </div>
+    <label class="switch" title="开启/暂停全部过滤规则">
+      <input type="checkbox" id="toggleEnabled" checked>
+      <span class="switch-track"><span class="switch-thumb"></span></span>
+    </label>
+  </header>
+
+  <div id="statusBar" class="status-bar" role="status" aria-live="polite"></div>
+
+  <main class="popup-main">
+    <div class="tool-row">
+      <button type="button" id="openManageBtn" class="btn btn-mini">打开管理页</button>
+      <span class="tool-hint">集中查看与维护全部黑名单</span>
+    </div>
+
+    <!-- 阈值设置 -->
+    <section class="panel">
+      <div class="panel-heading">
+        <div>
+          <h2>薪资门槛</h2>
+          <p class="panel-subtitle">按薪资区间下限过滤</p>
+        </div>
+        <span id="toggleState" class="badge badge-green">已开启</span>
+      </div>
+      <div class="salary-row">
+        <label class="salary-label" for="minSalaryInput">最低薪资（K/月）</label>
+        <div class="salary-input-wrap">
+          <input type="number" id="minSalaryInput" min="0" max="1000" step="0.5" value="20">
+          <span class="salary-unit">K</span>
+        </div>
+      </div>
+      <p id="salaryHint" class="hint">低于 20K 的职位将自动隐藏；面议/不限及识别失败的薪资一律保留</p>
+      <div class="scan-stats-row">
+        <span id="scanStats" class="scan-stats">本次已扫描 0 / 隐藏 0（请在职位列表页打开）</span>
+        <button type="button" id="refreshStatsBtn" class="btn btn-mini" title="重新读取当前职位页的统计">刷新</button>
+      </div>
+      <div class="keyword-display">
+        <div class="keyword-display-head">岗位名称关键字黑名单<span id="keywordHitStats" class="keyword-hit">关键词命中 0 条</span></div>
+        <div id="keywordTags" class="keyword-tags"></div>
+      </div>
+    </section>
+
+    <!-- 黑名单双 Tab：企业黑名单 / 岗位黑名单，切换只改展示 -->
+    <div class="popup-tabs" role="tablist" aria-label="黑名单类型">
+      <button type="button" id="tabCompany" class="popup-tab is-active" role="tab" data-tab="company" aria-selected="true" aria-controls="panelCompany">企业黑名单</button>
+      <button type="button" id="tabJob" class="popup-tab" role="tab" data-tab="job" aria-selected="false" aria-controls="panelJob">岗位黑名单</button>
+    </div>
+
+    <div id="panelCompany" class="popup-panel" role="tabpanel" aria-labelledby="tabCompany" data-tab-panel="company">
+      <!-- 企业黑名单：Popup 仅展示，维护请到管理页 -->
+      <section class="panel">
+        <div class="panel-heading">
+          <div>
+            <h2>企业黑名单</h2>
+            <p class="panel-subtitle">仅展示，维护请到管理页</p>
+          </div>
+          <span id="companyCount" class="badge">0</span>
+        </div>
+        <div id="companyListCount" class="list-count"></div>
+        <div id="companyList" class="list-box"></div>
+      </section>
+    </div>
+
+    <div id="panelJob" class="popup-panel" role="tabpanel" aria-labelledby="tabJob" data-tab-panel="job" hidden>
+      <!-- 职位黑名单 -->
+      <section class="panel">
+        <div class="panel-heading">
+          <div>
+            <h2>职位黑名单</h2>
+            <p class="panel-subtitle">按 jobId 或「公司+职位+地点」识别</p>
+          </div>
+          <span id="jobCount" class="badge">0</span>
+        </div>
+        <div id="jobListCount" class="list-count"></div>
+        <div id="jobList" class="list-box"></div>
+        <div class="panel-footer">
+          <button type="button" id="jobClearBtn" class="btn btn-text btn-danger-text">清空职位黑名单</button>
+        </div>
+      </section>
+    </div>
+
+    <!-- 导入导出 -->
+    <section class="panel">
+      <div class="panel-heading">
+        <div>
+          <h2>备份与恢复</h2>
+          <p class="panel-subtitle">JSON 导入为合并去重，不会覆盖已有数据</p>
+        </div>
+      </div>
+      <div class="backup-grid">
+        <div class="backup-item">
+          <span class="backup-name">公司黑名单</span>
+          <div class="backup-actions">
+            <button type="button" id="exportCompanies" class="btn btn-mini">导出</button>
+            <button type="button" id="importCompaniesBtn" class="btn btn-mini">导入</button>
+            <input type="file" id="importCompaniesFile" accept=".json,application/json" hidden>
+          </div>
+        </div>
+        <div class="backup-item">
+          <span class="backup-name">职位黑名单</span>
+          <div class="backup-actions">
+            <button type="button" id="exportJobs" class="btn btn-mini">导出</button>
+            <button type="button" id="importJobsBtn" class="btn btn-mini">导入</button>
+            <input type="file" id="importJobsFile" accept=".json,application/json" hidden>
+          </div>
+        </div>
+      </div>
+      <!-- 卸载前手动备份提醒：纯静态文案，无按钮、无弹窗、不读数据、不绑定事件 -->
+      <p id="backupNotice" class="backup-notice">温馨提示：卸载插件前，请先手动导出「公司黑名单」和「职位黑名单」备份。卸载后本机数据会被浏览器一并清除，且无法在卸载过程中导出，重装后可用上方「导入」恢复。</p>
+    </section>
+
+    <footer class="popup-footer">
+      数据存储在本机浏览器中 · 不会调用 BOSS 官方屏蔽接口
+    </footer>
+  </main>
+
+  <!-- 核心模块与 Popup 逻辑：经典脚本，按依赖顺序加载；font.js 提供薪资字体解码 -->
+  <script src="../core/font.js"></script>
+  <script src="../core/salary.js"></script>
+  <script src="../core/fields.js"></script>
+  <script src="../core/blacklist.js"></script>
+  <script src="../core/storage.js"></script>
+  <script src="popup.js"></script>
+</body>
+</html>
