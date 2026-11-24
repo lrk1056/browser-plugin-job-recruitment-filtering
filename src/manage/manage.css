@@ -640,3 +640,53 @@ body {
     margin-right: 0;
   }
 }
+
+/* 平台分段切换：标题栏常驻，切换只换数据桶，不改变内容 Tab 结构 */
+.jk-platform-switch {
+  display: inline-flex;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.18);
+  border: 1px solid rgba(255, 255, 255, 0.32);
+}
+
+.jk-platform-btn {
+  appearance: none;
+  border: 0;
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 12px;
+  padding: 6px 16px;
+  border-radius: 999px;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.88);
+  transition: background 0.15s, color 0.15s;
+}
+
+.jk-platform-btn:hover {
+  background: rgba(255, 255, 255, 0.16);
+}
+
+.jk-platform-btn.is-active {
+  background: #ffffff;
+  color: var(--jk-primary);
+  font-weight: 600;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.14);
+}
+
+.jk-platform-btn.is-active[data-platform="zhaopin"] {
+  color: #be123c;
+}
+
+.jk-platform-badge {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.2);
+  border: 1px solid rgba(255, 255, 255, 0.4);
+  font-size: 11px;
+  font-weight: 500;
+  vertical-align: 2px;
+}

@@ -38,6 +38,11 @@
   var currentData = storageApi ? storageApi.createDefaultData() : null;
   var statusTimer = null;
   var pendingClear = new WeakMap();
+  /**
+   * 当前标签页所属平台。刚打开时为默认平台，loadStats() 搭载的平台信息异步确认后重新渲染。
+   * 所有存储读写都携带该值，保证 BOSS / 智联数据互不混显。
+   */
+  var currentPlatform = (storageApi && storageApi.DEFAULT_PLATFORM) || 'boss';
 
   if (!storageApi || !blacklistApi) {
     document.addEventListener('DOMContentLoaded', function () {
@@ -183,6 +188,53 @@
   }
 
   /**
+   * 规范化平台标识：复用 storage 暴露的 normalizePlatform，缺失时降级为本地实现。
+   * @param {*} value 原始平台值
+   * @returns {string} boss / zhaopin
+   */
+  function normalizePlatform(value) {
+    if (storageApi && typeof storageApi.normalizePlatform === 'function') {
+      return storageApi.normalizePlatform(value);
+    }
+    var text = String(value == null ? '' : value).trim().toLowerCase();
+    return text === 'zhaopin' ? 'zhaopin' : 'boss';
+  }
+
+  /**
+   * 更新 Popup 头部的平台徽标与提示文案。
+   * @param {string} platform 平台标识
+   */
+  function renderPlatformBadge(platform) {
+    var badge = $('platformBadge');
+    if (badge) {
+      badge.textContent = platform === 'zhaopin' ? '智联招聘' : 'BOSS直聘';
+      badge.setAttribute('data-platform', platform);
+    }
+    var hint = $('headerHint');
+    if (hint) {
+      hint.textContent = '仅隐藏' + (platform === 'zhaopin' ? '智联' : 'BOSS') +
+        '列表中的职位卡片，不干预网络请求';
+    }
+  }
+
+  /**
+   * 应用探测到的平台：仅在变化时更新徽标并重新渲染。
+   * 平台信息由 BOSS_FILTER_STATS 响应搭载（loadStats 内部已有 tabs.sendMessage），
+   * 不新增消息通道，避免改动 lastError 消费次数与权限面。
+   * @param {string} platform 平台标识
+   */
+  function applyDetectedPlatform(platform) {
+    var next = normalizePlatform(platform);
+    if (next === currentPlatform) {
+      renderPlatformBadge(next);
+      return;
+    }
+    currentPlatform = next;
+    renderPlatformBadge(next);
+    refresh().catch(function () {});
+  }
+
+  /**
    * 通知 content script 刷新（storage.onChanged 之外的兜底通道）。
    * 扩展页面 → content script 必须用 tabs.sendMessage；query/sendMessage 只读 tab.id，无需 tabs 权限。
    */
@@ -257,6 +309,11 @@
             void (chrome.runtime && chrome.runtime.lastError);
             if (response && response.ok && response.stats) {
               var stats = response.stats;
+              // 平台信息搭便车：BOSS_FILTER_STATS 已走 tabs.sendMessage，
+              // 不新增消息/查询，避免额外 lastError 消费与权限占用。
+              if (response.platform) {
+                applyDetectedPlatform(response.platform);
+              }
               var keywordCount = Number(stats.hiddenByKeyword) || 0;
               var hiddenCount = (Number(stats.hiddenBySalary) || 0) +
                 (Number(stats.hiddenByBlacklist) || 0) + keywordCount;
@@ -397,6 +454,9 @@
     if (typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.getURL) {
       url = chrome.runtime.getURL('src/manage/manage.html');
     }
+    // 携带当前平台与用户正在看的 Tab：管理页据此自动落到对应平台标签。
+    var activeTab = $('tabJob') && $('tabJob').classList.contains('is-active') ? 'job' : 'company';
+    url += '?platform=' + encodeURIComponent(currentPlatform) + '&tab=' + encodeURIComponent(activeTab);
     if (typeof chrome !== 'undefined' && chrome.tabs && chrome.tabs.create) {
       try {
         chrome.tabs.create({ url: url });
@@ -412,7 +472,7 @@
    * 重新读取存储并渲染全部区域。
    */
   async function refresh() {
-    currentData = await storageApi.getAllData();
+    currentData = await storageApi.getAllData(currentPlatform);
     renderSettings(currentData);
     renderCompanies(currentData.companies, currentData.companies.length);
     renderJobs(currentData.jobs, currentData.jobs.length);
@@ -503,7 +563,7 @@
         throw new Error('未知的导入类型');
       }
 
-      result = await storageApi.importBackup(payload);
+      result = await storageApi.importBackup(payload, currentPlatform);
       await refresh();
       notifyContent();
       showStatus('导入成功：新增 ' + result.companiesAdded + ' 家公司、' + result.jobsAdded + ' 个岗位', 'success');
@@ -548,7 +608,7 @@
 
     $('toggleEnabled').addEventListener('change', async function (event) {
       try {
-        await storageApi.setSettings({ enabled: event.target.checked });
+        await storageApi.setSettings({ enabled: event.target.checked }, currentPlatform);
         await refresh();
         notifyContent();
         showStatus(event.target.checked ? '已开启过滤' : '已暂停过滤', 'success');
@@ -565,7 +625,7 @@
         return;
       }
       try {
-        await storageApi.setSettings({ minSalaryK: value });
+        await storageApi.setSettings({ minSalaryK: value }, currentPlatform);
         await refresh();
         notifyContent();
         showStatus('薪资门槛已更新为 ' + value + 'K', 'success');
@@ -581,7 +641,7 @@
         return;
       }
       try {
-        await storageApi.removeJob(button.getAttribute('data-remove-job'));
+        await storageApi.removeJob(button.getAttribute('data-remove-job'), currentPlatform);
         await refresh();
         notifyContent();
         showStatus('已删除该职位记录', 'success');
@@ -590,16 +650,18 @@
       }
     });
 
-    bindClearButton($('jobClearBtn'), storageApi.clearJobs, '职位黑名单已清空');
+    bindClearButton($('jobClearBtn'), function () {
+      return storageApi.clearJobs(currentPlatform);
+    }, '职位黑名单已清空');
     $('refreshStatsBtn').addEventListener('click', loadStats);
 
     $('exportCompanies').addEventListener('click', function () {
       downloadJson(storageApi.buildCompanyBackup(currentData), 'companies.json');
-      showStatus('已导出 companies.json', 'success');
+      showStatus('已导出 ' + currentPlatform + ' 平台 companies.json', 'success');
     });
     $('exportJobs').addEventListener('click', function () {
       downloadJson(storageApi.buildJobBackup(currentData), 'jobs.json');
-      showStatus('已导出 jobs.json', 'success');
+      showStatus('已导出 ' + currentPlatform + ' 平台 jobs.json', 'success');
     });
 
     bindImport('importCompaniesBtn', 'importCompaniesFile', 'companies');
@@ -608,9 +670,11 @@
 
   document.addEventListener('DOMContentLoaded', function () {
     bindEvents();
+    renderPlatformBadge(currentPlatform);
     refresh().catch(function (err) {
       showStatus('读取配置失败：' + err.message, 'error');
     });
+    // 平台由 loadStats() 的统计响应搭载，探测到后自动切到对应数据桶。
     storageApi.subscribe(function () {
       refresh().catch(function () {});
     });

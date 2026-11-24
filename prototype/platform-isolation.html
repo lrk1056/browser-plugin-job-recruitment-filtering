@@ -1,0 +1,563 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>平台数据隔离 · 交互原型（方案选择）</title>
+<style>
+  :root {
+    --blue: #2563eb;
+    --blue-dark: #1d4ed8;
+    --red: #e11d48;
+    --red-soft: #fff1f2;
+    --ink: #1f2937;
+    --muted: #6b7280;
+    --line: #e5e7eb;
+    --bg: #f4f6fb;
+    --card: #ffffff;
+    --green: #047857;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    font-size: 14px;
+    line-height: 1.6;
+  }
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 24px 24px 80px; }
+  .hero {
+    padding: 28px 32px;
+    border-radius: 16px;
+    background: linear-gradient(135deg, #1e3a8a 0%, #2563eb 55%, #3b82f6 100%);
+    color: #fff;
+  }
+  .hero h1 { margin: 0 0 8px; font-size: 24px; }
+  .hero p { margin: 0; opacity: .88; font-size: 13px; }
+  .hero .flow {
+    display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
+    margin-top: 18px; font-size: 12px;
+  }
+  .hero .flow span {
+    padding: 5px 10px; border-radius: 999px;
+    background: rgba(255,255,255,.16); border: 1px solid rgba(255,255,255,.25);
+  }
+  .hero .flow b { opacity: .75; font-weight: 400; }
+  .toc {
+    display: flex; flex-wrap: wrap; gap: 8px; margin: 16px 0 28px;
+  }
+  .toc a {
+    padding: 6px 12px; border-radius: 8px; background: #fff;
+    border: 1px solid var(--line); color: var(--blue); text-decoration: none; font-size: 12px;
+  }
+  .toc a:hover { border-color: var(--blue); }
+  .section-title { margin: 36px 0 14px; font-size: 18px; }
+  .section-title small { font-weight: 400; color: var(--muted); font-size: 12px; margin-left: 8px; }
+
+  .note-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 12px; }
+  .note {
+    background: var(--card); border: 1px solid var(--line); border-radius: 12px;
+    padding: 16px 18px;
+  }
+  .note h3 { margin: 0 0 8px; font-size: 14px; }
+  .note p { margin: 0; font-size: 12.5px; color: var(--muted); }
+  .note.warn { border-left: 4px solid #f59e0b; }
+  .note.rec { border-left: 4px solid var(--green); }
+
+  .opt {
+    background: var(--card); border: 1px solid var(--line); border-radius: 14px;
+    margin-bottom: 22px; overflow: hidden;
+  }
+  .opt-head {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 10px;
+    padding: 14px 18px; border-bottom: 1px solid var(--line); background: #fafbff;
+  }
+  .opt-head h3 { margin: 0; font-size: 15px; }
+  .opt-head .desc { color: var(--muted); font-size: 12px; }
+  .tag-rec {
+    margin-left: auto; padding: 3px 10px; border-radius: 999px;
+    background: #ecfdf5; color: var(--green); border: 1px solid #a7f3d0; font-size: 11px; font-weight: 600;
+  }
+  .tag-ok {
+    padding: 3px 10px; border-radius: 999px;
+    background: #eff6ff; color: var(--blue); border: 1px solid #bfdbfe; font-size: 11px;
+  }
+  .opt-body { padding: 16px 18px; }
+
+  .mock {
+    border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: #fff;
+  }
+  .mock-bar {
+    display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+    padding: 12px 16px; background: linear-gradient(135deg, #2563eb, #3b82f6); color: #fff;
+  }
+  .mock-bar strong { font-size: 14px; }
+  .mock-bar small { opacity: .82; font-size: 11px; }
+  .mock-bar .ctx {
+    margin-left: auto; display: flex; gap: 6px; align-items: center; font-size: 11px;
+  }
+  .pf-badge {
+    display: inline-flex; align-items: center; gap: 5px;
+    padding: 3px 9px; border-radius: 999px; font-size: 11px; font-weight: 600;
+  }
+  .pf-badge::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+  .pf-boss { background: #eff6ff; color: var(--blue-dark); border: 1px solid #bfdbfe; }
+  .pf-zhaopin { background: var(--red-soft); color: var(--red); border: 1px solid #fecdd3; }
+  .pf-badge.on-dark { background: rgba(255,255,255,.2); border-color: rgba(255,255,255,.4); color: #fff; }
+
+  .tabbar {
+    display: flex; flex-wrap: wrap; gap: 4px; padding: 10px 14px 0;
+    border-bottom: 1px solid var(--line); background: #fafbff;
+  }
+  .tabbar button {
+    appearance: none; border: 0; background: transparent; cursor: pointer;
+    padding: 8px 14px; border-radius: 8px 8px 0 0; color: var(--muted);
+    font-size: 12.5px; font-family: inherit;
+  }
+  .tabbar button.active {
+    color: var(--blue); background: #fff; font-weight: 600;
+    box-shadow: inset 0 -2px 0 var(--blue);
+  }
+  .tabbar.sub { background: #fff; padding-top: 6px; }
+  .tabbar.sub button.active { box-shadow: inset 0 -2px 0 #93c5fd; }
+
+  .seg { display: inline-flex; padding: 2px; border-radius: 999px; background: rgba(255,255,255,.18); }
+  .seg button {
+    appearance: none; border: 0; cursor: pointer; font-family: inherit;
+    padding: 5px 14px; border-radius: 999px; font-size: 11.5px;
+    background: transparent; color: rgba(255,255,255,.85);
+  }
+  .seg button.active { background: #fff; color: var(--blue-dark); font-weight: 600; }
+  .seg button.active.zhaopin { color: var(--red); }
+
+  .view { padding: 16px; min-height: 210px; }
+  .view-head {
+    display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 10px;
+  }
+  .view-head h4 { margin: 0; font-size: 14px; }
+  .view-head .count { color: var(--muted); font-size: 11.5px; }
+  table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); }
+  th { color: var(--muted); font-weight: 500; background: #f9fafb; }
+  td.muted { color: var(--muted); }
+  .chip {
+    display: inline-block; padding: 2px 8px; margin: 2px 4px 2px 0;
+    border: 1px solid var(--line); border-radius: 999px; background: #f9fafb; font-size: 11.5px;
+  }
+  .empty { padding: 30px; text-align: center; color: var(--muted); font-size: 12px; }
+  .mini-note {
+    margin-top: 12px; padding: 10px 12px; border-radius: 8px;
+    background: #f9fafb; border: 1px dashed var(--line); color: var(--muted); font-size: 11.5px;
+  }
+  .mini-note b { color: var(--ink); }
+  .overview-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+  .ov-card {
+    border: 1px solid var(--line); border-radius: 10px; padding: 14px; cursor: pointer;
+    transition: transform .15s, box-shadow .15s;
+  }
+  .ov-card:hover { transform: translateY(-2px); box-shadow: 0 6px 18px rgba(15,23,42,.08); }
+  .ov-card h5 { margin: 8px 0 6px; font-size: 14px; }
+  .ov-card .stats { display: flex; gap: 14px; font-size: 12px; color: var(--muted); }
+  .ov-card .stats b { display: block; color: var(--ink); font-size: 18px; }
+
+  .popup-row { display: flex; flex-wrap: wrap; gap: 18px; align-items: flex-start; }
+  .popup-card {
+    width: 360px; flex: 0 1 360px; border: 1px solid var(--line); border-radius: 12px;
+    background: #fff; overflow: hidden; box-shadow: 0 8px 24px rgba(15,23,42,.07);
+  }
+  .popup-card .phead { padding: 14px 16px; background: linear-gradient(135deg, #2563eb, #3b82f6); color: #fff; }
+  .popup-card.zhaopin .phead { background: linear-gradient(135deg, #be123c, #f43f5e); }
+  .popup-card .phead h4 { margin: 0 0 4px; font-size: 13px; }
+  .popup-card .phead p { margin: 0; font-size: 11px; opacity: .85; }
+  .popup-card .pbody { padding: 12px 16px 16px; }
+  .prow { display: flex; justify-content: space-between; align-items: center; font-size: 12px; padding: 6px 0; }
+  .prow .muted { color: var(--muted); }
+  .ptabs { display: flex; gap: 6px; margin: 10px 0 8px; }
+  .ptabs span {
+    padding: 5px 10px; border-radius: 7px; font-size: 11.5px;
+    background: #f3f4f6; color: var(--muted);
+  }
+  .ptabs span.active { background: #eff6ff; color: var(--blue); font-weight: 600; }
+  .popup-card.zhaopin .ptabs span.active { background: var(--red-soft); color: var(--red); }
+  .plist { border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+  .plist div { padding: 8px 10px; border-bottom: 1px solid var(--line); font-size: 11.5px; }
+  .plist div:last-child { border-bottom: 0; }
+  .plist small { color: var(--muted); }
+
+  pre {
+    margin: 0; padding: 16px; border-radius: 10px; background: #0f172a; color: #dbeafe;
+    font-size: 12px; line-height: 1.6; overflow-x: auto;
+  }
+  .model-wrap { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); }
+  .model-wrap pre { height: 100%; }
+
+  .decision {
+    background: #fff; border: 1px solid var(--line); border-left: 4px solid var(--blue);
+    border-radius: 12px; padding: 16px 20px;
+  }
+  .decision ol { margin: 8px 0 0; padding-left: 20px; }
+  .decision li { margin: 6px 0; font-size: 13px; }
+  .decision li b { color: var(--blue-dark); }
+  .footer { margin-top: 28px; text-align: center; color: var(--muted); font-size: 11px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="hero">
+    <h1>平台数据隔离 · 交互原型</h1>
+    <p>用于选择「管理页布局」与确认「Popup 隔离方式」。本页为独立静态原型：不连接 chrome.storage、不修改插件源码，所有数据均为模拟。</p>
+    <div class="flow">
+      <span>BOSS 列表页打开 Popup → 只看 BOSS 记录</span><b>→</b>
+      <span>点「打开管理页」→ 自动落到 BOSS 标签</span><b>→</b>
+      <span>智联同理，两边互不混显</span>
+    </div>
+  </div>
+
+  <div class="toc">
+    <a href="#现状">现状问题</a>
+    <a href="#planA">方案 A · 双层标签</a>
+    <a href="#planB">方案 B · 分段切换（推荐）</a>
+    <a href="#planC">方案 C · 平铺标签</a>
+    <a href="#popup">Popup 隔离效果</a>
+    <a href="#model">数据结构建议</a>
+    <a href="#decision">待你决策</a>
+  </div>
+
+  <h2 class="section-title" id="现状">现状问题 <small>为什么必须做隔离</small></h2>
+  <div class="note-grid">
+    <div class="note warn">
+      <h3>① 数据混在一个桶里</h3>
+      <p>当前 storage 只有一份 <code>companies / jobs / keywords / settings</code>，BOSS 上屏蔽的公司会出现在智联Popup里，反之亦然；过滤规则也会跨平台串味。</p>
+    </div>
+    <div class="note warn">
+      <h3>② Popup 无平台上下文</h3>
+      <p>Popup 直接渲染全量数据；「打开管理页」只拼了 manage.html 路径，管理页不知道从哪个平台来的。</p>
+    </div>
+    <div class="note">
+      <h3>③ content.js 已具备平台识别</h3>
+      <p>平台适配表已区分 boss / zhaopin，屏蔽按钮落库时带上平台标识即可，改动面很小。</p>
+    </div>
+    <div class="note rec">
+      <h3>建议原则</h3>
+      <p>平台是「数据归属维度」，内容类型（公司/关键词/岗位/备份）是「操作维度」；隔离要彻底，但不要让用户多点无用层级。</p>
+    </div>
+  </div>
+
+  <h2 class="section-title" id="planA">方案 A · 双层标签 <small>你提到的「用不同标签页区分隔离」的直接实现</small></h2>
+  <div class="opt">
+    <div class="opt-head">
+      <h3>平台 Tab 置顶 → 原有 4 个 Tab 内嵌</h3>
+      <span class="desc">先选平台，再选内容类型；语义最直白</span>
+      <span class="tag-ok">层级清晰</span>
+    </div>
+    <div class="opt-body">
+      <div class="mock">
+        <div class="mock-bar">
+          <strong>黑名单管理</strong><small>集中查看与维护 · 数据仅保存在本机浏览器</small>
+          <div class="ctx">当前平台：<span class="pf-badge on-dark" id="aCtx">BOSS直聘</span></div>
+        </div>
+        <div class="tabbar" id="aPlatformTabs">
+          <button type="button" class="active" data-platform="boss">BOSS直聘</button>
+          <button type="button" data-platform="zhaopin">智联招聘</button>
+        </div>
+        <div class="tabbar sub" id="aContentTabs">
+          <button type="button" class="active" data-tab="company">公司黑名单</button>
+          <button type="button" data-tab="keyword">岗位名称关键字</button>
+          <button type="button" data-tab="job">岗位黑名单</button>
+          <button type="button" data-tab="backup">备份与恢复</button>
+        </div>
+        <div class="view" id="aView"></div>
+      </div>
+      <div class="mini-note"><b>跳转规则：</b>Popup 点「打开管理页」→ <code>manage.html?platform=boss&amp;tab=job</code> → 管理页自动选中「BOSS直聘 → 岗位黑名单」。单独打开时默认上次使用平台。</div>
+    </div>
+  </div>
+
+  <h2 class="section-title" id="planB">方案 B · 顶部平台分段切换 + 原有 4 Tab <small>我的推荐</small></h2>
+  <div class="opt">
+    <div class="opt-head">
+      <h3>平台作为「全局上下文」放在标题栏，不占一层 Tab</h3>
+      <span class="desc">内容 Tab 数量不变，切换平台只换数据，不换操作入口</span>
+      <span class="tag-rec">推荐 · 层级更浅</span>
+    </div>
+    <div class="opt-body">
+      <div class="mock">
+        <div class="mock-bar">
+          <strong>黑名单管理</strong><small>集中查看与维护 · 数据仅保存在本机浏览器</small>
+          <div class="ctx">
+            <div class="seg" id="bPlatformSeg">
+              <button type="button" class="active" data-platform="boss">BOSS直聘</button>
+              <button type="button" data-platform="zhaopin">智联招聘</button>
+            </div>
+          </div>
+        </div>
+        <div class="tabbar" id="bContentTabs">
+          <button type="button" class="active" data-tab="company">公司黑名单</button>
+          <button type="button" data-tab="keyword">岗位名称关键字</button>
+          <button type="button" data-tab="job">岗位黑名单</button>
+          <button type="button" data-tab="backup">备份与恢复</button>
+        </div>
+        <div class="view" id="bView"></div>
+      </div>
+      <div class="mini-note"><b>为什么推荐：</b>平台切换是「换一套数据」而非「换一个页面」，用分段控件比双层 Tab 少一次点击；标题栏常驻平台徽标，任何时候都知道自己在看哪一边。跳转规则同 A（URL 带 platform + tab 参数）。</div>
+    </div>
+  </div>
+
+  <h2 class="section-title" id="planC">方案 C · 8 个平铺标签 <small>对比用：字面意义的「不同标签页」</small></h2>
+  <div class="opt">
+    <div class="opt-head">
+      <h3>平台名前缀 + 内容类型，全部平铺；首页加一个「总览」</h3>
+      <span class="desc">无需理解层级，但标签数量翻倍</span>
+      <span class="tag-ok">对比展示</span>
+    </div>
+    <div class="opt-body">
+      <div class="mock">
+        <div class="mock-bar">
+          <strong>黑名单管理</strong><small>集中查看与维护 · 数据仅保存在本机浏览器</small>
+        </div>
+        <div class="tabbar" id="cTabs">
+          <button type="button" class="active" data-tab="overview">总览</button>
+          <button type="button" data-tab="boss-company">BOSS · 公司</button>
+          <button type="button" data-tab="boss-job">BOSS · 岗位</button>
+          <button type="button" data-tab="boss-keyword">BOSS · 关键词</button>
+          <button type="button" data-tab="zhaopin-company">智联 · 公司</button>
+          <button type="button" data-tab="zhaopin-job">智联 · 岗位</button>
+          <button type="button" data-tab="zhaopin-keyword">智联 · 关键词</button>
+          <button type="button" data-tab="backup">备份与恢复</button>
+        </div>
+        <div class="view" id="cView"></div>
+      </div>
+      <div class="mini-note"><b>取舍：</b>入口最直接，但标签栏拥挤（窄窗口换行）、「备份」仍需额外选平台；总览页能一眼看到两边数量，适合以后做跨平台统计。一般不推荐作为最终形态。</div>
+    </div>
+  </div>
+
+  <h2 class="section-title" id="popup">Popup 隔离效果 <small>两种平台状态并排对比（实际只显示当前标签页对应的一个）</small></h2>
+  <div class="popup-row">
+    <div class="popup-card">
+      <div class="phead">
+        <h4>职位过滤助手 · <span class="pf-badge on-dark">BOSS直聘</span></h4>
+        <p>当前标签页：zhipin.com · 仅显示本平台记录</p>
+      </div>
+      <div class="pbody">
+        <div class="prow"><span>过滤开关 / 薪资门槛</span><span class="muted">开启 · 15K</span></div>
+        <div class="prow"><span>本次扫描 / 隐藏</span><span class="muted">36 / 11</span></div>
+        <div class="ptabs"><span class="active">企业黑名单 2</span><span>岗位黑名单 2</span></div>
+        <div class="plist">
+          <div>星环科技 <small>manual · 2026-11-18</small></div>
+          <div>云启网络 <small>manual · 2026-11-12</small></div>
+        </div>
+        <div class="prow" style="margin-top:10px"><button type="button" style="padding:5px 10px;border:1px solid var(--line);border-radius:6px;background:#fff;color:var(--blue);font-size:11.5px">打开管理页</button><span class="muted">→ 自动落 BOSS 标签</span></div>
+      </div>
+    </div>
+    <div class="popup-card zhaopin">
+      <div class="phead">
+        <h4>职位过滤助手 · <span class="pf-badge on-dark">智联招聘</span></h4>
+        <p>当前标签页：zhaopin.com · 仅显示本平台记录</p>
+      </div>
+      <div class="pbody">
+        <div class="prow"><span>过滤开关 / 薪资门槛</span><span class="muted">开启 · 12K</span></div>
+        <div class="prow"><span>本次扫描 / 隐藏</span><span class="muted">28 / 7</span></div>
+        <div class="ptabs"><span class="active">企业黑名单 2</span><span>岗位黑名单 1</span></div>
+        <div class="plist">
+          <div>锐思信息 <small>manual · 2026-11-20</small></div>
+          <div>拓维数据 <small>manual · 2026-11-15</small></div>
+        </div>
+        <div class="prow" style="margin-top:10px"><button type="button" style="padding:5px 10px;border:1px solid var(--line);border-radius:6px;background:#fff;color:var(--red);font-size:11.5px">打开管理页</button><span class="muted">→ 自动落智联标签</span></div>
+      </div>
+    </div>
+  </div>
+  <div class="mini-note"><b>平台从哪来：</b>优先向当前标签页 content script 发一条 <code>BOSS_FILTER_PLATFORM</code> 消息取平台（无需新增 tabs 权限）；没有接收方时回退读取 <code>tab.url</code> 或记住上次平台。Popup 头部加平台徽标，列表 / 关键词 / 统计 / 导入导出全部按平台过滤。</div>
+
+  <h2 class="section-title" id="model">数据结构建议 <small>兼容老数据：原数据整体迁入 boss 桶</small></h2>
+  <div class="model-wrap">
+    <pre>{
+  "settings": { "...": "..." },   // 见右侧决策点②
+  "platforms": {
+    "boss": {
+      "companies": [ { "name", "reason", "createdAt", "platform": "boss" } ],
+      "jobs":      [ { "key", "jobId", "company", "title",
+                       "location", "salaryText", "reason",
+                       "createdAt", "platform": "boss" } ],
+      "keywords":  [ "外包", "外派" ]
+    },
+    "zhaopin": {
+      "companies": [ ... ],
+      "jobs":      [ ... ],
+      "keywords":  [ ... ]
+    }
+  },
+  "lastPlatform": "boss"          // 管理页单独打开时的默认平台
+}</pre>
+    <pre>迁移与兼容：
+① 检测到老结构（无 platforms 字段）
+   → 原 companies/jobs/keywords 整体
+     复制进 platforms.boss，并给每条
+     记录补 platform:"boss"；
+   → 一次写入，不丢历史数据。
+
+② content.js 按钮落库时带上当前
+   platform，storage 写对应桶。
+
+③ 导出按平台进行，文件名如
+   boss-companies.json /
+   zhaopin-jobs.json；旧备份无平台
+   字段 → 默认导入到 BOSS 桶。
+
+④ 过滤时只读当前平台桶，杜绝串味。</pre>
+  </div>
+
+  <h2 class="section-title" id="decision">待你决策 <small>选定后我再改真实源码</small></h2>
+  <div class="decision">
+    <ol>
+      <li><b>管理页布局</b>：方案 A（双层标签）/ 方案 B（分段切换，推荐）/ 方案 C（平铺标签）？</li>
+      <li><b>薪资门槛与总开关</b>：是否也按平台隔离（BOSS 15K、智联 12K 各自独立）？建议：是，隔离更彻底；若否则保持全局。</li>
+      <li><b>单独打开管理页</b>（非 Popup 跳转）：默认上一次平台，还是固定 BOSS？建议：记住上次平台。</li>
+      <li><b>关键词黑名单</b>：默认关键词（外包/外派/培训）两边各一份，可分别清空？建议：是。</li>
+    </ol>
+  </div>
+
+  <div class="footer">原型文件：prototype/platform-isolation.html · 静态可交互 · 点击各方案的标签体验切换效果</div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  var DATA = {
+    boss: {
+      name: 'BOSS直聘',
+      companies: [
+        { name: '星环科技', reason: 'manual', date: '2026-11-18' },
+        { name: '云启网络', reason: 'manual', date: '2026-11-12' }
+      ],
+      keywords: ['外包', '外派', '培训'],
+      jobs: [
+        { title: '前端开发工程师', company: '星环科技', salary: '18-25K', date: '2026-11-18' },
+        { title: 'Java 后端', company: '云启网络', salary: '20-30K', date: '2026-11-11' }
+      ],
+      settings: { enabled: true, salary: 15 }
+    },
+    zhaopin: {
+      name: '智联招聘',
+      companies: [
+        { name: '锐思信息', reason: 'manual', date: '2026-11-20' },
+        { name: '拓维数据', reason: 'manual', date: '2026-11-15' }
+      ],
+      keywords: ['外包', '培训'],
+      jobs: [
+        { title: '测试工程师', company: '锐思信息', salary: '12-18K', date: '2026-11-20' }
+      ],
+      settings: { enabled: true, salary: 12 }
+    }
+  };
+
+  var TAB_TITLES = {
+    company: '公司黑名单', keyword: '岗位名称关键字黑名单',
+    job: '岗位黑名单', backup: '备份与恢复'
+  };
+
+  function tableHtml(headers, rows) {
+    return '<table><thead><tr>' + headers.map(function (h) {
+      return '<th>' + h + '</th>';
+    }).join('') + '</tr></thead><tbody>' + rows.join('') + '</tbody></table>';
+  }
+
+  function renderView(platformKey, tab) {
+    var d = DATA[platformKey];
+    var head = '<div class="view-head"><h4>' + TAB_TITLES[tab] + '</h4>' +
+      '<span class="count">' + d.name + ' · 当前平台</span></div>';
+    if (tab === 'company') {
+      return head + tableHtml(['公司名称', '来源', '加入时间'], d.companies.map(function (c) {
+        return '<tr><td>' + c.name + '</td><td class="muted">' + c.reason + '</td><td class="muted">' + c.date + '</td></tr>';
+      })) + '<div class="mini-note">共 ' + d.companies.length + ' 条 · 筛选/排序/分页沿用现有实现，仅数据源换成当前平台桶</div>';
+    }
+    if (tab === 'keyword') {
+      return head + '<div>' + d.keywords.map(function (k) {
+        return '<span class="chip">' + k + '</span>';
+      }).join('') + '</div><div class="mini-note">该平台独立关键词列表，可分别清空/恢复默认</div>';
+    }
+    if (tab === 'job') {
+      return head + tableHtml(['岗位名称', '公司', '薪资', '加入时间'], d.jobs.map(function (j) {
+        return '<tr><td>' + j.title + '</td><td class="muted">' + j.company + '</td><td>' + j.salary + '</td><td class="muted">' + j.date + '</td></tr>';
+      })) + '<div class="mini-note">共 ' + d.jobs.length + ' 条 · 删除/清空只影响当前平台</div>';
+    }
+    return head + '<div class="overview-grid">' +
+      '<div class="ov-card"><h5>公司黑名单导出</h5><div class="stats"><span><b>' + d.companies.length + '</b>条</span></div></div>' +
+      '<div class="ov-card"><h5>职位黑名单导出</h5><div class="stats"><span><b>' + d.jobs.length + '</b>条</span></div></div>' +
+      '</div><div class="mini-note">导出文件名带平台前缀：' + platformKey + '-companies.json / ' + platformKey + '-jobs.json；旧备份默认导入 BOSS 桶</div>';
+  }
+
+  function bindTabs(containerId, attr, onPick) {
+    var box = document.getElementById(containerId);
+    if (!box) { return; }
+    Array.prototype.forEach.call(box.querySelectorAll('button'), function (btn) {
+      btn.addEventListener('click', function () {
+        Array.prototype.forEach.call(box.querySelectorAll('button'), function (b) {
+          b.classList.remove('active');
+        });
+        btn.classList.add('active');
+        onPick(btn.getAttribute(attr));
+      });
+    });
+  }
+
+  var stateA = { platform: 'boss', tab: 'company' };
+  function renderA() {
+    document.getElementById('aCtx').textContent = DATA[stateA.platform].name;
+    document.getElementById('aView').innerHTML = renderView(stateA.platform, stateA.tab);
+  }
+  bindTabs('aPlatformTabs', 'data-platform', function (p) { stateA.platform = p; renderA(); });
+  bindTabs('aContentTabs', 'data-tab', function (t) { stateA.tab = t; renderA(); });
+  renderA();
+
+  var stateB = { platform: 'boss', tab: 'company' };
+  function renderB() {
+    var seg = document.getElementById('bPlatformSeg');
+    Array.prototype.forEach.call(seg.querySelectorAll('button'), function (b) {
+      var on = b.getAttribute('data-platform') === stateB.platform;
+      b.classList.toggle('active', on);
+      b.classList.toggle('zhaopin', on && stateB.platform === 'zhaopin');
+    });
+    document.getElementById('bView').innerHTML = renderView(stateB.platform, stateB.tab);
+  }
+  bindTabs('bPlatformSeg', 'data-platform', function (p) { stateB.platform = p; renderB(); });
+  bindTabs('bContentTabs', 'data-tab', function (t) { stateB.tab = t; renderB(); });
+  renderB();
+
+  var stateC = 'overview';
+  function renderC() {
+    var view = document.getElementById('cView');
+    if (stateC === 'overview') {
+      view.innerHTML = '<div class="overview-grid">' + Object.keys(DATA).map(function (key) {
+        var d = DATA[key];
+        return '<div class="ov-card" data-jump="' + key + '"><span class="pf-badge ' +
+          (key === 'boss' ? 'pf-boss' : 'pf-zhaopin') + '">' + d.name + '</span>' +
+          '<h5>点击进入该平台黑名单</h5><div class="stats">' +
+          '<span><b>' + d.companies.length + '</b>家公司</span>' +
+          '<span><b>' + d.jobs.length + '</b>个岗位</span>' +
+          '<span><b>' + d.keywords.length + '</b>个关键词</span></div></div>';
+      }).join('') + '</div><div class="mini-note">总览一眼看两边数量；进入后使用对应平台的标签</div>';
+      Array.prototype.forEach.call(view.querySelectorAll('[data-jump]'), function (card) {
+        card.addEventListener('click', function () {
+          var key = card.getAttribute('data-jump');
+          stateC = key + '-company';
+          Array.prototype.forEach.call(document.querySelectorAll('#cTabs button'), function (b) {
+            b.classList.toggle('active', b.getAttribute('data-tab') === stateC);
+          });
+          renderC();
+        });
+      });
+    } else if (stateC === 'backup') {
+      view.innerHTML = renderView('boss', 'backup').replace('当前平台', '备份与恢复（需先选平台，此方案的短板）');
+    } else {
+      var parts = stateC.split('-');
+      view.innerHTML = renderView(parts[0], parts[1]);
+    }
+  }
+  bindTabs('cTabs', 'data-tab', function (t) { stateC = t; renderC(); });
+  renderC();
+})();
+</script>
+</body>
+</html>

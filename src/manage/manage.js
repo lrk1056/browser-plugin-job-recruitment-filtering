@@ -41,6 +41,92 @@
     return document.getElementById(id);
   }
 
+  /**
+   * 规范化平台标识：复用 storage 暴露的 normalizePlatform，缺失时本地降级。
+   * @param {*} value 原始值
+   * @returns {string} boss / zhaopin
+   */
+  function normalizePlatform(value) {
+    if (storageApi && typeof storageApi.normalizePlatform === 'function') {
+      return storageApi.normalizePlatform(value);
+    }
+    var text = String(value == null ? '' : value).trim().toLowerCase();
+    return text === 'zhaopin' ? 'zhaopin' : 'boss';
+  }
+
+  /**
+   * 读取 URL 查询参数（扩展页面 location.search 可用；测试无 location 时安全返回空）。
+   * @param {string} key 参数名
+   * @returns {string|null} 值
+   */
+  function readQueryParam(key) {
+    var href = '';
+    try {
+      href = (typeof location !== 'undefined' && location && location.search)
+        ? String(location.search) : '';
+    } catch (err) {
+      href = '';
+    }
+    if (!href) {
+      return null;
+    }
+    var matched = new RegExp('[?&]' + key + '=([^&#]*)').exec(href);
+    if (!matched) {
+      return null;
+    }
+    try {
+      return decodeURIComponent(matched[1].replace(/\+/g, ' '));
+    } catch (err) {
+      return matched[1];
+    }
+  }
+
+  /**
+   * 更新平台徽标与分段按钮状态。
+   * @param {string} platform 平台标识
+   */
+  function renderPlatformState(platform) {
+    var badge = $('jkPlatformBadge');
+    if (badge) {
+      badge.textContent = platform === 'zhaopin' ? '智联招聘' : 'BOSS直聘';
+    }
+    ['jkPlatformBoss', 'jkPlatformZhaopin'].forEach(function (id) {
+      var button = $(id);
+      if (!button) {
+        return;
+      }
+      var active = button.getAttribute('data-platform') === platform;
+      // 用 add/remove 而非 toggle：兼容轻量 DOM shim（部分测试环境未提供 toggle）。
+      if (active) {
+        button.classList.add('is-active');
+      } else {
+        button.classList.remove('is-active');
+      }
+      button.setAttribute('aria-pressed', active ? 'true' : 'false');
+    });
+  }
+
+  /**
+   * 切换平台：记住选择并重新读取数据渲染（Tab 状态保持，不重置）。
+   * @param {string} platform 目标平台
+   */
+  async function switchPlatform(platform) {
+    var next = normalizePlatform(platform);
+    if (next === currentPlatform) {
+      return;
+    }
+    currentPlatform = next;
+    renderPlatformState(next);
+    if (storageApi && typeof storageApi.setLastPlatform === 'function') {
+      try {
+        await storageApi.setLastPlatform(next);
+      } catch (err) {
+        // 记住平台失败不影响本次切换。
+      }
+    }
+    await refresh();
+  }
+
   /* ── 每个 Tab 独立状态：只在内存中，刷新即重置，绝不写入 chrome.storage ── */
   var tabState = {
     company: {
@@ -80,6 +166,8 @@
   var activeTab = 'company';
   var statusTimer = null;
   var pendingClear = new WeakMap();
+  /** 当前管理平台：所有列表 / 设置 / 导入导出都限定在该平台桶内。 */
+  var currentPlatform = (storageApi && storageApi.DEFAULT_PLATFORM) || 'boss';
 
   if (!storageApi || !blacklistApi) {
     document.addEventListener('DOMContentLoaded', function () {
@@ -465,7 +553,7 @@
    * 重新读取存储并渲染全部区域；只有用户显式增删/清空/导入时才会走到这里。
    */
   async function refresh() {
-    currentData = await storageApi.getAllData();
+    currentData = await storageApi.getAllData(currentPlatform);
     render();
   }
 
@@ -651,7 +739,7 @@
         throw new Error('未知的导入类型');
       }
 
-      result = await storageApi.importBackup(payload);
+      result = await storageApi.importBackup(payload, currentPlatform);
       await refresh();
       showStatus('导入成功：新增 ' + result.companiesAdded + ' 家公司、' + result.jobsAdded + ' 个岗位', 'success');
     } catch (err) {
@@ -684,6 +772,16 @@
    * 绑定全部事件监听。
    */
   function bindEvents() {
+    // 平台分段切换：只换数据桶，内容 Tab 与筛选状态保持不变。
+    ['jkPlatformBoss', 'jkPlatformZhaopin'].forEach(function (id) {
+      var button = $(id);
+      if (button) {
+        button.addEventListener('click', function () {
+          switchPlatform(button.getAttribute('data-platform'));
+        });
+      }
+    });
+    renderPlatformState(currentPlatform);
     // Tab 切换：只切面板可见性；滚动位置在进入/离开时由 tabState 保存恢复。
     applyTabVisibility(activeTab);
     TAB_KEYS.forEach(function (key) {
@@ -735,7 +833,7 @@
         return;
       }
       try {
-        await storageApi.addCompany(name, 'manual');
+        await storageApi.addCompany(name, 'manual', currentPlatform);
         input.value = '';
         await refresh();
         showStatus('已加入公司黑名单：' + name, 'success');
@@ -761,7 +859,7 @@
         return;
       }
       try {
-        await storageApi.addKeyword(word);
+        await storageApi.addKeyword(word, currentPlatform);
         input.value = '';
         await refresh();
         notifyContent();
@@ -780,7 +878,7 @@
     });
     $('jkResetKeywords').addEventListener('click', async function () {
       try {
-        await storageApi.resetKeywords();
+        await storageApi.resetKeywords(currentPlatform);
         await refresh();
         notifyContent();
         showStatus('已恢复默认关键词', 'success');
@@ -794,7 +892,7 @@
         return;
       }
       try {
-        await storageApi.removeKeyword(button.getAttribute('data-jk-remove-keyword'));
+        await storageApi.removeKeyword(button.getAttribute('data-jk-remove-keyword'), currentPlatform);
         await refresh();
         notifyContent();
         showStatus('已删除该关键词', 'success');
@@ -804,7 +902,7 @@
     });
     // 复用现有二次确认清空 helper；把 notifyContent 放进 action，company/job 调用一字未动。
     bindClearButton($('jkClearKeywords'), async function () {
-      await storageApi.clearKeywords();
+      await storageApi.clearKeywords(currentPlatform);
       notifyContent();
     }, '关键词已清空');
 
@@ -848,7 +946,7 @@
       var companyBtn = event.target.closest('[data-jk-remove-company]');
       if (companyBtn) {
         try {
-          await storageApi.removeCompany(companyBtn.getAttribute('data-jk-remove-company'));
+          await storageApi.removeCompany(companyBtn.getAttribute('data-jk-remove-company'), currentPlatform);
           await refresh();
           showStatus('已删除该公司记录', 'success');
         } catch (err) {
@@ -859,7 +957,7 @@
       var jobBtn = event.target.closest('[data-jk-remove-job]');
       if (jobBtn) {
         try {
-          await storageApi.removeJob(jobBtn.getAttribute('data-jk-remove-job'));
+          await storageApi.removeJob(jobBtn.getAttribute('data-jk-remove-job'), currentPlatform);
           await refresh();
           showStatus('已删除该岗位记录', 'success');
         } catch (err) {
@@ -868,25 +966,60 @@
       }
     });
 
-    bindClearButton($('jkClearCompanies'), storageApi.clearCompanies, '公司黑名单已清空');
-    bindClearButton($('jkClearJobs'), storageApi.clearJobs, '岗位黑名单已清空');
+    bindClearButton($('jkClearCompanies'), function () {
+      return storageApi.clearCompanies(currentPlatform);
+    }, '公司黑名单已清空');
+    bindClearButton($('jkClearJobs'), function () {
+      return storageApi.clearJobs(currentPlatform);
+    }, '岗位黑名单已清空');
 
     /* ── 备份 Tab：两类导入导出（仅此 Tab 拥有） ── */
     $('jkExportCompanies').addEventListener('click', function () {
       downloadJson(storageApi.buildCompanyBackup(currentData), 'companies.json');
-      showStatus('已导出 companies.json', 'success');
+      showStatus('已导出 ' + currentPlatform + ' 平台 companies.json', 'success');
     });
     $('jkExportJobs').addEventListener('click', function () {
       downloadJson(storageApi.buildJobBackup(currentData), 'jobs.json');
-      showStatus('已导出 jobs.json', 'success');
+      showStatus('已导出 ' + currentPlatform + ' 平台 jobs.json', 'success');
     });
 
     bindImport('jkImportCompanies', 'jkImportCompaniesFile', 'companies');
     bindImport('jkImportJobs', 'jkImportJobsFile', 'jobs');
   }
 
+  /**
+   * 解析初始平台与 Tab：URL 参数（Popup 跳转）优先，其次上次使用平台，最后默认。
+   * 拆成独立异步函数，保持 DOMContentLoaded 回调同步执行，兼容轻量 DOM 测试环境。
+   */
+  async function resolveInitialState() {
+    var urlPlatform = readQueryParam('platform');
+    var urlTab = readQueryParam('tab');
+    if (urlPlatform) {
+      currentPlatform = normalizePlatform(urlPlatform);
+    } else if (storageApi && typeof storageApi.getLastPlatform === 'function') {
+      try {
+        currentPlatform = normalizePlatform(await storageApi.getLastPlatform());
+      } catch (err) {
+        // 读取上次平台失败时保持默认平台。
+      }
+    }
+    if (urlTab && TAB_KEYS.indexOf(urlTab) !== -1) {
+      activeTab = urlTab;
+    }
+    var platformChanged = currentPlatform !== (storageApi && storageApi.DEFAULT_PLATFORM || 'boss');
+    renderPlatformState(currentPlatform);
+    applyTabVisibility(activeTab);
+    // 平台/标签与默认值一致时复用同步 refresh 的结果，避免重复读取。
+    if (platformChanged || urlTab) {
+      await refresh();
+    }
+  }
+
   document.addEventListener('DOMContentLoaded', function () {
     bindEvents();
+    resolveInitialState().catch(function (err) {
+      showStatus('读取配置失败：' + (err && err.message ? err.message : '未知错误'), 'error');
+    });
     refresh().catch(function (err) {
       showStatus('读取配置失败：' + err.message, 'error');
     });

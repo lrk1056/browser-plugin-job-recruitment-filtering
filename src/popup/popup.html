@@ -9,8 +9,8 @@
 <body>
   <header class="popup-header">
     <div class="header-copy">
-      <h1>BOSS直聘职位过滤助手</h1>
-      <p>仅隐藏列表中的职位卡片，不干预网络请求</p>
+      <h1>职位过滤助手 <span id="platformBadge" class="platform-badge">BOSS直聘</span></h1>
+      <p id="headerHint">仅隐藏当前平台列表中的职位卡片，不干预网络请求</p>
     </div>
     <label class="switch" title="开启/暂停全部过滤规则">
       <input type="checkbox" id="toggleEnabled" checked>
@@ -23,7 +23,7 @@
   <main class="popup-main">
     <div class="tool-row">
       <button type="button" id="openManageBtn" class="btn btn-mini">打开管理页</button>
-      <span class="tool-hint">集中查看与维护全部黑名单</span>
+      <span class="tool-hint">集中查看与维护当前平台黑名单</span>
     </div>
 
     <!-- 阈值设置 -->
@@ -123,7 +123,7 @@
     </section>
 
     <footer class="popup-footer">
-      数据存储在本机浏览器中 · 不会调用 BOSS 官方屏蔽接口
+      数据存储在本机浏览器中 · 各平台隔离 · 不调用官方屏蔽接口
     </footer>
   </main>
 

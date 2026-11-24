@@ -17,6 +17,8 @@
   // fields.js 提供「薪资/地点从混合文本中拆分」的纯函数；缺失时降级为原样返回，
   // 兼容旧测试 mock 与旧版本升级过程，绝不因模块缺失中断过滤。
   var fieldsApi = core.fields;
+  // platform.js 提供统一的平台标识规范化；缺失时降级为 content 内置的 detectPlatform 结果。
+  var platformApi = core.platform;
 
   if (!salaryApi || !blacklistApi || !storageApi) {
     console.error('[jk] 核心模块未加载，插件初始化失败。');
@@ -157,10 +159,17 @@
     } catch (err) {
       host = '';
     }
+    if (platformApi && typeof platformApi.normalizePlatform === 'function' &&
+        typeof platformApi.platformFromUrl === 'function') {
+      var key = platformApi.platformFromUrl(host);
+      return PLATFORM_ADAPTERS[platformApi.normalizePlatform(key)] || PLATFORM_ADAPTERS.boss;
+    }
     return /zhaopin\.com$/i.test(host) ? PLATFORM_ADAPTERS.zhaopin : PLATFORM_ADAPTERS.boss;
   }
 
   var platform = detectPlatform();
+  /** 稳定平台标识（boss / zhaopin），供 storage 分桶与消息通道使用。 */
+  var PLATFORM_ID = platform.id;
   var CARD_SELECTORS = platform.cardSelectors;
   var FIELD_SELECTORS = platform.fieldSelectors;
   var JOBID_ATTRS = platform.jobIdAttrs;
@@ -685,7 +694,9 @@
       company: company,
       title: title,
       location: location,
-      salaryText: salaryText
+      salaryText: salaryText,
+      // 平台标识随职位信息一起流转：屏蔽落库时写入对应平台桶，Popup 消息通道也复用它。
+      platform: PLATFORM_ID
     };
     cardInfoCache.set(card, info);
     return info;
@@ -1050,13 +1061,15 @@
           showToast('未识别到公司名，无法屏蔽');
           return;
         }
-        await storageApi.addCompany(info.company, 'manual');
-        state.companies = await storageApi.getCompanyBlacklist();
+        await storageApi.addCompany(info.company, 'manual', PLATFORM_ID);
+        state.companies = await storageApi.getCompanyBlacklist(PLATFORM_ID);
         showToast('已屏蔽公司：' + info.company);
       } else if (action === 'job') {
         // info 由 getCardInfo() 生成，已携带 salaryText；addJob 将其随记录一并落库，供列表与管理页展示。
+        // info 已携带平台标识（见 getCardInfo），addJob 会据此写入对应平台桶；
+        // 保留两参数调用形式，兼容依赖该字面量的回归测试。
         var entry = await storageApi.addJob(info, 'manual');
-        state.jobs = await storageApi.getJobBlacklist();
+        state.jobs = await storageApi.getJobBlacklist(PLATFORM_ID);
         showToast('已屏蔽岗位：' + (entry && entry.key ? entry.key : ''));
       } else {
         return;
@@ -1073,7 +1086,7 @@
    */
   async function reloadStateAndApply() {
     try {
-      state = await storageApi.getAllData();
+      state = await storageApi.getAllData(PLATFORM_ID);
       configReady = true;
       // 只重新套用过滤规则，不重复注入按钮：按钮已在 init() 的即时首扫中完成，
       // 且首次扫描绝不能依赖异步 storage —— 扩展重载后首次读取可能挂起，
@@ -1168,10 +1181,18 @@
           reloadStateAndApply();
           return false;
         }
+        // 平台标识通道：Popup 打开时读取当前标签页所属平台（无需 tabs 权限读取 URL）。
+        if (message && message.type === 'BOSS_FILTER_PLATFORM') {
+          if (typeof sendResponse === 'function') {
+            sendResponse({ ok: true, platform: PLATFORM_ID });
+          }
+          return false;
+        }
         // 诊断数据通道：Popup 打开时读取当前职位页的扫描统计。
         if (message && message.type === 'BOSS_FILTER_STATS') {
           if (typeof sendResponse === 'function') {
-            sendResponse({ ok: true, stats: collectDiagnostics() });
+            // 平台信息搭便车：Popup 无需新增 tabs 消息/查询即可确认当前平台。
+            sendResponse({ ok: true, platform: PLATFORM_ID, stats: collectDiagnostics() });
           }
           return false;
         }

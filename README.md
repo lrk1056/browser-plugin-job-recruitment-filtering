@@ -10,7 +10,15 @@
 | BOSS 直聘 | <https://www.zhipin.com/web/geek/jobs?ka=header-jobs> | 原有支持与行为完全保留 |
 | 智联招聘 | 推荐页 <https://www.zhaopin.com/jobs/?pageMode=recommend&jl=530&sl=25001%2C35000><br>SEO 城市页 <https://www.zhaopin.com/beijing/gaoxingnengjisuangongchengshi/> | 新增支持，沿用同一套过滤、黑名单与统计逻辑 |
 
-两个平台共用同一份本机配置与黑名单；悬浮按钮、Popup、管理页与交互流程完全一致。平台差异只在内容脚本的**卡片与字段识别规则**中切换，不联网、不调用任何平台的官方屏蔽接口。
+**两个平台的数据完全隔离**：各自拥有独立的公司黑名单、岗位黑名单、关键词黑名单、薪资门槛与总开关。悬浮按钮、Popup、管理页的交互流程一致，但都只显示/维护**当前平台**的数据；平台差异除了内容脚本的卡片与字段识别规则，还体现在存储层的按平台分桶。不联网、不调用任何平台的官方屏蔽接口。
+
+### 平台数据隔离
+
+- **Popup**：在 BOSS 列表页打开只显示 BOSS 的记录，在智联列表页打开只显示智联的记录；头部有平台徽标。平台通过当前标签页统计消息搭载返回，无需额外权限。
+- **管理页**：标题栏用「BOSS直聘 / 智联招聘」分段控件切换平台，原有 4 个内容 Tab（公司 / 关键词 / 岗位 / 备份）不变；切换平台只换数据，不换操作入口。
+- **跳转联动**：Popup 点「打开管理页」会带上 `?platform=boss|zhaopin&tab=company|job`，管理页自动落到对应平台标签；单独打开管理页则记住上次使用的平台。
+- **老数据迁移**：升级后首次读取会把原有混合数据整体迁入 **BOSS 桶**（记录补 `platform:"boss"`），智联从空开始，历史数据不丢失。
+- **备份**：导出 JSON 格式保持 v1 不变；导入时按当前平台合并写入。
 
 ## 边界声明
 
@@ -238,6 +246,8 @@ Chrome / Edge 的 Manifest V3 **无法拦截、取消或延迟浏览器原生卸
 
 ## JSON 数据格式
 
+> 备份文件本身不写入平台字段（保持 v1 格式兼容）；在哪个平台导出/导入，数据就归属哪个平台。文件名建议加平台前缀（如 `boss-companies.json`）以便区分。
+
 `companies.json`
 
 ```json
@@ -294,18 +304,22 @@ boss-job-filter/
 │   │   ├── salary.js             # 薪资解析纯函数（UMD，可 Node require 单测）
 │   │   ├── fields.js             # 薪资拆分/地点识别/公司名保留的纯函数（UMD，可 Node require 单测）
 │   │   ├── blacklist.js          # 黑名单匹配 / 校验 / 合并去重 / 筛选 + 关键字匹配纯函数（UMD）
-│   │   └── storage.js            # chrome.storage 封装 + 默认数据结构（含 keywords）（UMD）
+│   │   └── storage.js            # chrome.storage 封装：按平台分桶（boss/zhaopin）+ v1 迁移 + 老 API 兼容（UMD）
 │   ├── content/
 │   │   ├── content.js            # 卡片识别、过滤（黑名单→关键字→薪资）、悬浮按钮、MutationObserver
 │   │   └── content.css           # 作用域化的悬浮按钮与隐藏样式
 │   ├── popup/
-│   │   ├── popup.html            # Popup 结构（含企业/岗位黑名单双 Tab、管理页入口；企业黑名单只展示，关键字 chips 外显）
-│   │   ├── popup.js              # Popup 交互（含双 Tab 切换、岗位黑名单管理与薪资展示、关键字标签与命中统计）
-│   │   └── popup.css             # Popup 样式（含关键字外显区）
+│   │   ├── popup.html            # Popup 结构（含企业/岗位黑名单双 Tab、管理页入口；平台徽标 + 企业黑名单只展示）
+│   │   ├── popup.js              # Popup 交互（含双 Tab 切换、按平台展示黑名单、平台徽标、跳转带平台参数、关键字与命中统计）
+│   │   └── popup.css             # Popup 样式（含平台徽标）
 │   └── manage/
-│       ├── manage.html           # 独立黑名单管理页（扩展选项页，四 Tab：公司 / 关键字 / 岗位 / 备份）
-│       ├── manage.js             # 管理页交互（每 Tab 自管筛选/排序/分页/滚动 + 关键字维护 + 导入导出）
-│       └── manage.css            # 管理页 Tab、关键字 chips、分页与大屏表格样式
+│       ├── manage.html           # 独立黑名单管理页（顶部平台分段 + 四 Tab：公司 / 关键字 / 岗位 / 备份）
+│       ├── manage.js             # 管理页交互（按平台读写数据、URL 参数跳转、记住上次平台、每 Tab 自管状态）
+│       └── manage.css            # 管理页平台分段、Tab、关键字 chips、分页与大屏表格样式
+├── tests/
+│   └── platform-isolation.test.js # 平台隔离专项回归（迁移 / 分桶 / 设置 / 跳转契约）
+├── prototype/
+│   └── platform-isolation.html   # 方案选择原型（管理页 3 布局 + Popup 效果，静态可交互）
 └── README.md
 ```
 

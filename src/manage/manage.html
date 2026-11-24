@@ -9,8 +9,12 @@
 <body>
   <header class="jk-header">
     <div class="jk-header-copy">
-      <h1>黑名单管理</h1>
-      <p>集中查看与维护公司黑名单、岗位名称关键字黑名单、岗位黑名单；数据仅保存在本机浏览器，不联网</p>
+      <h1>黑名单管理 <span id="jkPlatformBadge" class="jk-platform-badge">BOSS直聘</span></h1>
+      <p>集中查看与维护当前平台的公司 / 关键词 / 岗位黑名单；数据仅保存在本机浏览器，不联网</p>
+    </div>
+    <div class="jk-platform-switch" role="group" aria-label="平台切换">
+      <button type="button" id="jkPlatformBoss" class="jk-platform-btn is-active" data-platform="boss" aria-pressed="true">BOSS直聘</button>
+      <button type="button" id="jkPlatformZhaopin" class="jk-platform-btn" data-platform="zhaopin" aria-pressed="false">智联招聘</button>
     </div>
   </header>
 
