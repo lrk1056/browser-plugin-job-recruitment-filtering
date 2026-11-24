@@ -27,7 +27,8 @@
     {
       "matches": [
         "https://www.zhipin.com/web/geek/jobs*",
-        "https://www.zhipin.com/web/geek/recommend*"
+        "https://www.zhipin.com/web/geek/recommend*",
+        "https://www.zhaopin.com/jobs*"
       ],
       "js": [
         "src/core/font.js",

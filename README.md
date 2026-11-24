@@ -1,7 +1,16 @@
 # BOSS直聘职位过滤助手（MV3 浏览器扩展）
 
-在 BOSS 直聘职位列表页通过 **展示层 DOM 操作** 隐藏低薪职位、已拉黑公司/岗位。
+在 BOSS 直聘、智联招聘的职位列表页通过 **展示层 DOM 操作** 隐藏低薪职位、已拉黑公司/岗位。
 纯前端 Chrome / Edge Manifest V3 扩展，无后端、无构建步骤。
+
+## 支持平台
+
+| 平台 | 适配页面 | 说明 |
+| --- | --- | --- |
+| BOSS 直聘 | <https://www.zhipin.com/web/geek/jobs?ka=header-jobs> | 原有支持与行为完全保留 |
+| 智联招聘 | <https://www.zhaopin.com/jobs/?pageMode=recommend&jl=530&sl=25001%2C35000> | 新增支持，沿用同一套过滤、黑名单与统计逻辑 |
+
+两个平台共用同一份本机配置与黑名单；悬浮按钮、Popup、管理页与交互流程完全一致。平台差异只在内容脚本的**卡片与字段识别规则**中切换，不联网、不调用任何平台的官方屏蔽接口。
 
 ## 边界声明
 
@@ -29,8 +38,9 @@
 
 ### 合规提示
 
-- 请遵守 BOSS 直聘平台的服务条款与相关规则；本插件仅用于**个人**筛选职位信息，不得用于批量采集、商业化分发或任何规避平台正常管理的用途。
-- 插件依赖页面 DOM 结构识别卡片。BOSS 实测节点为：卡片 `div.job-card-wrap`（早期版本为 `.job-card-wrapper`，两者均兼容）、职位名称 `.job-name`、薪资 `.job-salary`、**公司名 `.boss-name`**、城市·区域 `.company-location`、技能标签 `ul.tag-list li`。若平台改版导致**公司名抓不到或抓成地点**，优先检查 `src/content/content.js` 里的 `FIELD_SELECTORS.company`（`.boss-name` 必须排在宽泛的 `[class*="company"]` 之前）；地点异常则检查 `FIELD_SELECTORS.location`（`.company-location` 优先）。若卡片识别失效，再检查 `CARD_SELECTORS`。
+- 请遵守 BOSS 直聘、智联招聘等对应平台的服务条款与相关规则；本插件仅用于**个人**筛选职位信息，不得用于批量采集、商业化分发或任何规避平台正常管理的用途。
+- 插件依赖页面 DOM 结构识别卡片。BOSS 实测节点为：卡片 `div.job-card-wrap`（早期版本为 `.job-card-wrapper`，两者均兼容）、职位名称 `.job-name`、薪资 `.job-salary`、**公司名 `.boss-name`**、城市·区域 `.company-location`、技能标签 `ul.tag-list li`。若平台改版导致**公司名抓不到或抓成地点**，优先检查 `src/content/content.js` 里 `PLATFORM_ADAPTERS.boss.fieldSelectors.company`（`.boss-name` 必须排在宽泛的 `[class*="company"]` 之前）；地点异常则看 `fieldSelectors.location`。若卡片识别失效，再检查 `cardSelectors`。
+- **智联招聘推荐页是左右分栏**：职位卡片只在左侧 `div.job-list-panel` 内的 `div.job-card`；右侧 `div.job-detail-panel` 是职位详情，虽然同样含职位名与薪资文本，但**不是职位卡片**，插件已通过 `listScopeSelector` / `excludeScopeSelector` 把识别范围限定在列表容器内并硬排除详情面板，不会在详情区注入按钮或误隐藏。旧版 / 搜索页的 `joblist-box__item` 等结构仍作为兼容回退保留。若平台改版导致识别失效，只需调整 `src/content/content.js` 里 `PLATFORM_ADAPTERS.zhaopin` 的 `cardSelectors` 与作用域字段，BOSS 分支与过滤逻辑不受影响。
 - 所有配置与黑名单数据**只保存在本机 `chrome.storage.local`**，不上传、不外发、不产生任何网络回传。
 - **薪资字体解码只在本地进行**：BOSS 用私有区（PUA）字体字符加密薪资数字，插件仅在脚本取到字符串后做本地解码，用于薪资判断与界面展示；不联网、不修改页面原始 DOM 文本、不调用或触碰任何 BOSS 官方功能。
 
@@ -39,7 +49,7 @@
 1. 打开 Chrome / Edge，地址栏输入 `chrome://extensions`（Edge 为 `edge://extensions`）。
 2. 打开右上角「开发者模式」。
 3. 点击「加载已解压的扩展程序」，选择本目录（`boss-job-filter/`）。
-4. 打开目标页面：<https://www.zhipin.com/web/geek/jobs?ka=header-jobs>。
+4. 打开目标页面：BOSS 直聘 <https://www.zhipin.com/web/geek/jobs?ka=header-jobs>，或智联招聘 <https://www.zhaopin.com/jobs/?pageMode=recommend&jl=530&sl=25001%2C35000>。
 5. 点击工具栏图标打开 Popup 进行设置。
 
 > **代码更新后**：在 `chrome://extensions` 对本扩展点一次「重新加载」。这是浏览器加载新扩展代码的唯一方式，

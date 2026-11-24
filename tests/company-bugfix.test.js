@@ -688,13 +688,13 @@ test('XSS：历史记录里的 <img onerror> 在真实渲染中被转义，不�
 // 静态审查：选择器优先级、权限、指纹、XSS 覆盖
 // ============================================================
 
-/** 从源码提取 var <name> = <literal>; 的括号配对字面量并求值。 */
-function extractLiteral(js, name, openChar, closeChar) {
-  const marker = 'var ' + name + ' = ';
-  const start = js.indexOf(marker);
-  assert.ok(start >= 0, `源码中找不到 ${name}`);
+/** 从指定位置起提取 <key>: <literal> 的括号配对字面量并求值。 */
+function extractKeyLiteral(js, key, openChar, closeChar, fromIndex) {
+  const marker = key + ': ';
+  const start = js.indexOf(marker, fromIndex);
+  assert.ok(start >= 0, `源码中找不到 ${key}`);
   const open = js.indexOf(openChar, start + marker.length);
-  assert.ok(open >= 0, `${name} 不是 ${openChar} 字面量`);
+  assert.ok(open >= 0, `${key} 不是 ${openChar} 字面量`);
   let depth = 0;
   for (let i = open; i < js.length; i += 1) {
     if (js[i] === openChar) depth += 1;
@@ -703,13 +703,16 @@ function extractLiteral(js, name, openChar, closeChar) {
       if (depth === 0) return new Function('return ' + js.slice(open, i + 1))();
     }
   }
-  assert.fail(`${name} 字面量未闭合`);
+  assert.fail(`${key} 字面量未闭合`);
 }
 
 test('静态审查：CARD_SELECTORS / FIELD_SELECTORS 优先级顺序（真实数组 index）', () => {
   const js = read('src/content/content.js');
-  const cards = extractLiteral(js, 'CARD_SELECTORS', '[', ']');
-  const selectors = extractLiteral(js, 'FIELD_SELECTORS', '{', '}');
+  // 选择器已收拢进 PLATFORM_ADAPTERS.boss；从 boss 分支提取，验证其逐字保留。
+  const bossStart = js.indexOf('boss: {');
+  assert.ok(bossStart >= 0, '应存在 boss 平台适配分支');
+  const cards = extractKeyLiteral(js, 'cardSelectors', '[', ']', bossStart);
+  const selectors = extractKeyLiteral(js, 'fieldSelectors', '{', '}', bossStart);
 
   assert.equal(cards[0], '.job-list-box .job-card-wrap', '卡片首选实测 wrap 结构');
   assert.equal(cards[1], '.job-card-wrap');

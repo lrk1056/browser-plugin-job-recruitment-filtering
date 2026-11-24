@@ -1,8 +1,8 @@
 /**
- * BOSS 直聘职位列表页「展示层」过滤 content script。
+ * BOSS 直聘 / 智联招聘职位列表页「展示层」过滤 content script。
  *
  * 边界：只做 DOM 显示/隐藏与悬浮按钮注入，不拦截、篡改、模拟任何网络请求，
- * 不调用 BOSS 官方的公司隐私屏蔽功能。
+ * 不调用任何平台的官方屏蔽接口；平台差异仅体现在 PLATFORM_ADAPTERS 的识别规则中。
  */
 (function () {
   'use strict';
@@ -37,66 +37,133 @@
   }
 
   /**
-   * 卡片根节点选择器：按优先级排列，命中即停止，避免嵌套元素被误认成卡片。
-   * BOSS 实测结构是 .job-card-wrap（wrap），早期版本为 .job-card-wrapper，两者都兼容，
-   * 且 wrap 优先，避免旧的 wrapper 选择器在改版页面上落空。
+   * 平台适配表：只替换「卡片/字段/ID/容器」识别规则，过滤与交互逻辑完全共用。
+   * boss 分支逐字保留原有数组与正则，确保 BOSS 直聘行为零变化；
+   * zhaopin 分支按智联招聘列表页实测类名配置，作为新增平台的最小适配层。
    */
-  var CARD_SELECTORS = [
-    '.job-list-box .job-card-wrap',
-    '.job-card-wrap',
-    '.job-list-box .job-card-wrapper',
-    '.job-list-container .job-card-wrap',
-    '.job-list-container .job-card-wrapper',
-    '.job-card-wrapper',
-    'li[class*="job-card"]',
-    '[class*="job-card-wrapper"]',
-    '[class*="job-card"]'
-  ];
+  var PLATFORM_ADAPTERS = {
+    boss: {
+      id: 'boss',
+      // 卡片根节点：wrap 优先，兼容早期 wrapper。
+      cardSelectors: [
+        '.job-list-box .job-card-wrap',
+        '.job-card-wrap',
+        '.job-list-box .job-card-wrapper',
+        '.job-list-container .job-card-wrap',
+        '.job-list-container .job-card-wrapper',
+        '.job-card-wrapper',
+        'li[class*="job-card"]',
+        '[class*="job-card-wrapper"]',
+        '[class*="job-card"]'
+      ],
+      // 公司名 .boss-name 必须排在宽泛的 [class*="company"] 之前，避免抓成地点。
+      fieldSelectors: {
+        salary: [
+          '.job-salary',
+          '.salary',
+          '[class*="job-salary"]',
+          '[class*="salary"]',
+          '.job-card-body span'
+        ],
+        title: [
+          '.job-name',
+          '.job-title',
+          '[class*="job-name"]',
+          '[class*="job-title"]',
+          'h3',
+          'h2'
+        ],
+        company: [
+          '.boss-name',
+          '[class*="boss-name"]',
+          '.company-name',
+          '[class*="company-name"]',
+          '.company-text',
+          '[class*="company"]',
+          '.job-card-footer'
+        ],
+        location: [
+          '.company-location',
+          '.job-location',
+          '[class*="company-location"]',
+          '[class*="job-location"]',
+          '[class*="location"]',
+          '[class*="area"]',
+          '.job-info'
+        ]
+      },
+      jobIdAttrs: [
+        'data-jobid',
+        'data-job-id',
+        'data-jobId',
+        'data-lid',
+        'data-position-id',
+        'data-id'
+      ],
+      fallbackSeedSelector: 'a[href*="job_detail"], [class*="salary"]',
+      detailLinkSelector: 'a[href*="job_detail"], a[href*="jobId"], a[href*="lid"]',
+      detailIdPattern: /job_detail\/([^/?#\s]+)/i,
+      queryIdPattern: /[?&](?:jobId|jobid|lid)=([^&#\s]+)/i,
+      containerSelectors: ['.job-list-box', '.job-list-container']
+    },
+    zhaopin: {
+      id: 'zhaopin',
+      // 推荐页是左右分栏：职位卡片只存在于左侧 .job-list-panel 内的 .job-card；
+      // 右侧 .job-detail-panel 是职位详情，同样带职位名与薪资文本，必须排除，
+      // 否则「从薪资节点向上找容器」的兜底会把详情面板误判成卡片，
+      // 悬浮按钮与隐藏标记就会落在错误的容器上（路径不对）。
+      listScopeSelector: '.job-list-panel',
+      excludeScopeSelector: '.job-detail-panel',
+      cardSelectors: [
+        '.job-list-panel .job-card',
+        '.job-card',
+        // 以下为旧版 / 搜索页结构的兼容回退，排在真实结构之后。
+        '.joblist-box__item',
+        '.joblist-box__iteminfo',
+        '.joblist-item',
+        '.j_joblist > div',
+        '[class*="joblist-box__item"]',
+        '[class*="joblist-item"]'
+      ],
+      fieldSelectors: {
+        salary: ['.jobinfo__salary', '.sal', '.job-salary', '[class*="salary"]'],
+        title: ['.jobinfo__name', '.jname', '.job-title', '.jobname', '[class*="job-name"]', 'h3'],
+        company: ['.companyinfo__name', '.cname', '.company-name', '[class*="company-name"]', '[class*="company"]'],
+        location: ['.jobinfo__other-info-item', '.area .shrink-0', '.joblist-item-bot .area', '[class*="location"]', '[class*="area"]']
+      },
+      jobIdAttrs: [
+        'data-jobid',
+        'data-job-id',
+        'data-jobId',
+        'data-position-id',
+        'data-id'
+      ],
+      fallbackSeedSelector: 'a[href*="/jobdetail/"], a[href*="job_detail"], [class*="salary"]',
+      detailLinkSelector: 'a[href*="/jobdetail/"], a[href*="job_detail"], a[href*="/job/"]',
+      detailIdPattern: /\/jobdetail\/([^/?#\s]+)/i,
+      queryIdPattern: /[?&](?:jobId|jobid|positionId)=([^&#\s]+)/i,
+      containerSelectors: ['.job-list-panel', '.positionlist', '.j_joblist', '.joblist-box']
+    }
+  };
 
   /**
-   * 卡片内部字段选择器：多重回退，按「真实节点 → 变体 → 宽泛兜底」排列。
-   *
-   * 公司名提取错误 BugFix：BOSS 职位卡片的公司名节点是 .boss-name，此前完全没有该选择器，
-   * 于是落到宽泛的 [class*="company"] 命中 .company-location（地点容器），
-   * 拿到「北京·海淀区·紫竹桥」这类地点文本，最终导致公司黑名单名称错误、
-   * 岗位黑名单公司名为空。现在 .boss-name / [class*="boss-name"] 置顶，
-   * 宽泛的 [class*="company"] 与 .job-card-footer 退到末尾，杜绝抢先命中地点容器。
+   * 按当前站点选择适配层。非智联域名（含 Node 测试无 location 的场景）一律走 BOSS 分支。
    */
-  var FIELD_SELECTORS = {
-    salary: [
-      '.job-salary',
-      '.salary',
-      '[class*="job-salary"]',
-      '[class*="salary"]',
-      '.job-card-body span'
-    ],
-    title: [
-      '.job-name',
-      '.job-title',
-      '[class*="job-name"]',
-      '[class*="job-title"]',
-      'h3',
-      'h2'
-    ],
-    company: [
-      '.boss-name',
-      '[class*="boss-name"]',
-      '.company-name',
-      '[class*="company-name"]',
-      '.company-text',
-      '[class*="company"]',
-      '.job-card-footer'
-    ],
-    location: [
-      '.company-location',
-      '.job-location',
-      '[class*="company-location"]',
-      '[class*="job-location"]',
-      '[class*="location"]',
-      '[class*="area"]',
-      '.job-info'
-    ]
-  };
+  function detectPlatform() {
+    var host = '';
+    try {
+      host = (typeof location !== 'undefined' && location && location.hostname)
+        ? String(location.hostname) : '';
+    } catch (err) {
+      host = '';
+    }
+    return /zhaopin\.com$/i.test(host) ? PLATFORM_ADAPTERS.zhaopin : PLATFORM_ADAPTERS.boss;
+  }
+
+  var platform = detectPlatform();
+  var CARD_SELECTORS = platform.cardSelectors;
+  var FIELD_SELECTORS = platform.fieldSelectors;
+  var JOBID_ATTRS = platform.jobIdAttrs;
 
   /**
    * 明确带单位的数值薪资片段正则。
@@ -107,16 +174,6 @@
   var SALARY_NUM_RE = /(\d+(?:\.\d+)?(?:[kK万])?\s*[-~～〜﹣－—–−﹘至到]\s*\d+(?:\.\d+)?\s*[kK万])|(\d+(?:\.\d+)?\s*[kK万]\s*(?:以下|以上|起))|(\d+(?:\.\d+)?\s*元\s*\/\s*(?:月|天|日))|(\d+(?:\.\d+)?\s*[kK万])/;
   /** 真正的非数值薪资写法；不再用「不限」，否则「经验不限」会被误识别为薪资。 */
   var SALARY_TEXT_RE = /(面议|面谈|不详|保密)/;
-
-  /** 可能承载 jobId 的属性，按可靠度排序。 */
-  var JOBID_ATTRS = [
-    'data-jobid',
-    'data-job-id',
-    'data-jobId',
-    'data-lid',
-    'data-position-id',
-    'data-id'
-  ];
 
   /** 当前内存中的数据快照。 */
   var state = storageApi.createDefaultData();
@@ -361,6 +418,52 @@
   }
 
   /**
+   * 节点是否落在「非职位列表」作用域内（如智联右侧 .job-detail-panel 详情面板）。
+   * 详情面板同样含职位名与薪资文本，若当作卡片会注入按钮并执行过滤，属于错误路径。
+   * 未配置 excludeScopeSelector 的平台（BOSS）一律放行，行为零变化。
+   * @param {Element} el 候选节点
+   * @returns {boolean} 是否位于被排除的作用域内
+   */
+  function isInExcludedScope(el) {
+    if (!platform.excludeScopeSelector || !el || typeof el.closest !== 'function') {
+      return false;
+    }
+    try {
+      return Boolean(el.closest(platform.excludeScopeSelector));
+    } catch (err) {
+      return false; // 选择器异常时 fail-open，不误排除真实卡片
+    }
+  }
+
+  /**
+   * 节点是否位于职位列表容器内。页面存在 listScope 容器时才启用强约束，
+   * 容器尚未渲染（首屏 / 旧版页面）时回退为不约束，避免整页漏识别。
+   * @param {Element} el 候选节点
+   * @returns {boolean} 是否需要按列表作用域限定
+   */
+  function isListScopeActive() {
+    if (!platform.listScopeSelector || typeof document.querySelector !== 'function') {
+      return false;
+    }
+    try {
+      return Boolean(document.querySelector(platform.listScopeSelector));
+    } catch (err) {
+      return false;
+    }
+  }
+
+  function isInListScope(el) {
+    if (!platform.listScopeSelector || !el || typeof el.closest !== 'function') {
+      return true;
+    }
+    try {
+      return Boolean(el.closest(platform.listScopeSelector));
+    } catch (err) {
+      return true; // 选择器异常时 fail-open
+    }
+  }
+
+  /**
    * 判断节点是否像一张职位卡片。
    * @param {Element} el 候选节点
    * @returns {boolean} 是否像卡片
@@ -370,6 +473,13 @@
       return false;
     }
     if (el.hasAttribute('data-jk-ui')) {
+      return false;
+    }
+    // 平台作用域约束：详情面板硬排除；列表容器存在时只认容器内的卡片。
+    if (isInExcludedScope(el)) {
+      return false;
+    }
+    if (isListScopeActive() && !isInListScope(el)) {
       return false;
     }
     var text = cleanText(el.textContent);
@@ -416,7 +526,7 @@
   function findCardsFallback(root) {
     var seeds = [];
     try {
-      seeds = Array.prototype.slice.call(root.querySelectorAll('a[href*="job_detail"], [class*="salary"]'));
+      seeds = Array.prototype.slice.call(root.querySelectorAll(platform.fallbackSeedSelector));
     } catch (err) {
       return [];
     }
@@ -464,14 +574,14 @@
         }
       }
     }
-    var links = card.querySelectorAll('a[href*="job_detail"], a[href*="jobId"], a[href*="lid"]');
+    var links = card.querySelectorAll(platform.detailLinkSelector);
     for (i = 0; i < links.length; i += 1) {
       var href = links[i].getAttribute('href') || '';
-      var match = href.match(/job_detail\/([^/?#\s]+)/i);
+      var match = href.match(platform.detailIdPattern);
       if (match) {
         return match[1].replace(/\.html?$/i, '');
       }
-      match = href.match(/[?&](?:jobId|jobid|lid)=([^&#\s]+)/i);
+      match = href.match(platform.queryIdPattern);
       if (match) {
         return match[1];
       }
@@ -538,7 +648,7 @@
     var companyRaw = companyNode ? cleanText(decodeFontText(companyNode.textContent)) : '';
     var locationRaw = locationNode ? cleanText(decodeFontText(locationNode.textContent)) : '';
 
-    // 字段拆分：BOSS 真实结构下 title 常吞进薪资；公司名已从 .boss-name 专门节点提取，
+    // 字段拆分：真实卡片结构下 title 常吞进薪资；公司名已从平台专属节点提取，
     // 因此 normalizeJobFields 只会从 title 剥薪资、把地点文本副本补进空的 location，
     // 绝不会再清空传入的非空 company。core.fields 缺失时降级为原样返回，不中断过滤。
     var fields = fieldsApi && typeof fieldsApi.normalizeJobFields === 'function'
@@ -656,7 +766,7 @@
       if (node.querySelector && node.querySelector(cardSelector)) {
         return true;
       }
-      if (node.matches && node.matches('head,body,.job-list-box,.job-list-container')) {
+      if (node.matches && node.matches('head,body,' + platform.containerSelectors.join(','))) {
         return true;
       }
     } catch (err) {
