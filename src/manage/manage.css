@@ -1,14 +1,40 @@
-/* 独立管理页样式：四 Tab（公司 / 岗位名称关键字 / 岗位 / 备份）、宽表格、清晰层级、响应式；命名统一用中性前缀 jk- */
+/* 独立管理页样式：四 Tab（公司 / 岗位名称关键字 / 岗位 / 备份）、宽表格、清晰层级、响应式；命名统一用中性前缀 jk-。
+ * 主题色按平台自动切换：CSS 变量定义在 :root，
+ * JS 在 body 上写 data-platform="boss|zhaopin" 触发对应覆盖。 */
 :root {
-  --jk-primary: #2563eb;
-  --jk-primary-dark: #1d4ed8;
+  /* BOSS 直聘：绿白色系（默认） */
+  --jk-primary: #16a34a;
+  --jk-primary-dark: #15803d;
+  --jk-primary-soft: #dcfce7;
+  --jk-primary-border: #86efac;
+  --jk-primary-text: #15803d;
+  --jk-header-from: #15803d;
+  --jk-header-to: #22c55e;
+  --jk-focus-ring: rgba(22, 163, 74, 0.16);
+  --jk-tag-bg: #dcfce7;
+  --jk-tag-text: #15803d;
   --jk-danger: #dc2626;
   --jk-text: #1f2937;
   --jk-muted: #6b7280;
   --jk-border: #e5e7eb;
   --jk-surface: #ffffff;
-  --jk-background: #f4f6fb;
+  --jk-background: #f4f8f5;
   --jk-radius: 12px;
+}
+
+/* 智联招聘：蓝白色系 */
+body[data-platform="zhaopin"] {
+  --jk-primary: #2563eb;
+  --jk-primary-dark: #1d4ed8;
+  --jk-primary-soft: #eff6ff;
+  --jk-primary-border: #bfdbfe;
+  --jk-primary-text: #1d4ed8;
+  --jk-header-from: #2563eb;
+  --jk-header-to: #3b82f6;
+  --jk-focus-ring: rgba(37, 99, 235, 0.14);
+  --jk-tag-bg: #e8f0fe;
+  --jk-tag-text: #1d4ed8;
+  --jk-background: #f4f6fb;
 }
 
 * {
@@ -33,7 +59,7 @@ body {
 /* 顶部标题区 */
 .jk-header {
   padding: 22px 32px;
-  background: linear-gradient(135deg, #2563eb 0%, #3b82f6 100%);
+  background: linear-gradient(135deg, var(--jk-header-from) 0%, var(--jk-header-to) 100%);
   color: #ffffff;
 }
 
@@ -56,8 +82,8 @@ body {
   margin: 16px 32px 0;
   padding: 10px 14px;
   border-radius: 8px;
-  background: #e8f0fe;
-  color: #1d4ed8;
+  background: var(--jk-primary-soft);
+  color: var(--jk-primary-text);
   font-size: 13px;
   word-break: break-all;
 }
@@ -72,8 +98,8 @@ body {
 }
 
 .jk-status.jk-status-success {
-  background: #ecfdf5;
-  color: #047857;
+  background: var(--jk-primary-soft);
+  color: var(--jk-primary-text);
 }
 
 /* 主体 */
@@ -224,7 +250,7 @@ body {
 .jk-field input:focus,
 .jk-inline input:focus {
   border-color: var(--jk-primary);
-  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.14);
+  box-shadow: 0 0 0 3px var(--jk-focus-ring);
 }
 
 /* 按钮 */
@@ -339,10 +365,10 @@ body {
   gap: 6px;
   max-width: 100%;
   padding: 4px 5px 4px 12px;
-  border: 1px solid #dbeafe;
+  border: 1px solid var(--jk-primary-border);
   border-radius: 999px;
-  background: #f0f6ff;
-  color: #1d4ed8;
+  background: var(--jk-primary-soft);
+  color: var(--jk-primary-text);
   font-size: 13px;
   font-weight: 500;
 }
@@ -364,7 +390,7 @@ body {
   border: 0;
   border-radius: 50%;
   background: transparent;
-  color: #3b82f6;
+  color: var(--jk-primary);
   font: inherit;
   font-size: 15px;
   line-height: 1;
@@ -373,8 +399,8 @@ body {
 }
 
 .jk-keyword-remove:hover {
-  background: #dbeafe;
-  color: #1d4ed8;
+  background: var(--jk-primary-soft);
+  color: var(--jk-primary-text);
 }
 
 .jk-keyword-remove:focus-visible {
@@ -434,8 +460,8 @@ body {
 }
 
 .jk-tag-company {
-  background: #e8f0fe;
-  color: #1d4ed8;
+  background: var(--jk-tag-bg);
+  color: var(--jk-tag-text);
 }
 
 .jk-tag-job {
@@ -562,14 +588,14 @@ body {
   gap: 6px;
 }
 
-/* 卸载前手动备份提醒：浅色信息提示（浅底 + 蓝色左边框 + 深色文字），非危险语义 */
+/* 卸载前手动备份提醒：浅色信息提示（浅底 + 主题色左边框 + 深色文字），非危险语义 */
 .jk-backup-notice {
   margin: 12px 0 0;
   padding: 10px 14px;
-  border: 1px solid #dbeafe;
+  border: 1px solid var(--jk-primary-border, #dbeafe);
   border-left: 4px solid var(--jk-primary);
   border-radius: 8px;
-  background: #f0f6ff;
+  background: var(--jk-primary-soft, #f0f6ff);
   color: #334155;
   font-size: 12px;
   line-height: 1.7;
@@ -673,10 +699,6 @@ body {
   color: var(--jk-primary);
   font-weight: 600;
   box-shadow: 0 2px 8px rgba(15, 23, 42, 0.14);
-}
-
-.jk-platform-btn.is-active[data-platform="zhaopin"] {
-  color: #be123c;
 }
 
 .jk-platform-badge {

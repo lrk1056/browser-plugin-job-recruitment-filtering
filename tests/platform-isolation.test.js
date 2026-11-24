@@ -163,3 +163,32 @@ test('管理页：平台分段、URL 参数跳转与记住上次平台', () => {
   assert.ok(js.includes('storageApi.setLastPlatform(next)'), '切换时应保存平台');
   assert.ok(js.includes('storageApi.getAllData(currentPlatform)'), '管理页按平台读数据');
 });
+
+// ===== 主题色：按平台自动切换（BOSS 绿 / 智联 蓝） =====
+
+for (const [label, cssPath, jsPath, prefix] of [
+  ['Popup', 'src/popup/popup.css', 'src/popup/popup.js', '--'],
+  ['管理页', 'src/manage/manage.css', 'src/manage/manage.js', '--jk-']
+]) {
+  test(`${label}：主题色按 data-platform 切换，BOSS 绿 / 智联 蓝`, () => {
+    const css = read(cssPath);
+    const js = read(jsPath);
+
+    // body 上写平台标识，驱动主题切换
+    assert.ok(js.includes('document.body.setAttribute(\'data-platform\', platform)'),
+      `${jsPath} 应在平台上变更时更新 body 的 data-platform`);
+
+    // 默认 :root 为绿色系（BOSS），zhaopin 覆盖为蓝色系
+    assert.ok(css.includes(`${prefix}primary: #16a34a`), `${cssPath} 默认主色应为 BOSS 绿`);
+    assert.ok(css.includes(`body[data-platform="zhaopin"]`), `${cssPath} 应有智联主题覆盖块`);
+    assert.ok(css.includes(`${prefix}primary: #2563eb`), `${cssPath} 智联主色应为蓝色`);
+
+    // 头部渐变、强调色、边框、背景均走变量，随平台联动
+    assert.ok(css.includes(`var(${prefix}header-from)`) && css.includes(`var(${prefix}header-to)`),
+      `${cssPath} 头部渐变应使用主题变量`);
+    assert.ok(css.includes(`var(${prefix}primary-soft`) && css.includes(`var(${prefix}primary-border`),
+      `${cssPath} 浅色信息态应使用主题变量`);
+    assert.ok(css.includes(`background: var(${prefix}background)`),
+      `${cssPath} 页面背景应使用主题变量`);
+  });
+}
