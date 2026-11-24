@@ -264,3 +264,35 @@ test('Popup：绿色系元素全部走主题变量，智联主题不留 BOSS 绿
   assert.ok(css.includes('.badge-green {\n  background: var(--primary-soft);\n  color: var(--primary-text);\n}'),
     '「已开启」徽标应使用主题变量而非写死绿色');
 });
+
+test('Popup 默认页跳转链接必须落在 content_scripts 注入范围内', () => {
+  const html = read('src/popup/popup.html');
+  const manifest = JSON.parse(read('manifest.json'));
+  const script = manifest.content_scripts[0];
+
+  // 从默认页提取两个跳转链接的 href
+  const hrefs = Array.from(html.matchAll(/class="no-platform-links"[\s\S]*?<\/div>/g))
+    .flatMap((block) => Array.from(block[0].matchAll(/href="(https:\/\/[^"]+)"/g), (m) => m[1]));
+  assert.equal(hrefs.length, 2, '默认页应有 BOSS 与智联两个跳转链接');
+
+  // Chrome match pattern 的简化判定（与 zhaopin-platform.test.js 一致）
+  function pathMatches(pattern, urlText) {
+    const parsed = new URL(urlText);
+    const m = /^https:\/\/([^/]+)(\/.*)$/.exec(pattern);
+    if (!m || m[1] !== parsed.hostname) return false;
+    const body = m[2].split('*')
+      .map((chunk) => chunk.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('.*');
+    return new RegExp('^' + body + '$').test(parsed.pathname);
+  }
+  function isInjected(urlText) {
+    return script.matches.some((p) => pathMatches(p, urlText)) &&
+      !script.exclude_matches.some((p) => pathMatches(p, urlText));
+  }
+
+  assert.ok(hrefs.some((h) => h.includes('zhipin.com')), '应有 BOSS 链接');
+  const zhaopinLink = hrefs.find((h) => h.includes('zhaopin.com'));
+  assert.ok(zhaopinLink, '应有智联链接');
+  assert.ok(isInjected(zhaopinLink),
+    `智联跳转链接 ${zhaopinLink} 必须命中 content_scripts，否则 Popup 收不到 hostname，无法切换主题`);
+  hrefs.forEach((h) => assert.ok(isInjected(h), `${h} 应命中 content_scripts`));
+});
