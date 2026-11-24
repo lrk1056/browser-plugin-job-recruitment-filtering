@@ -122,7 +122,7 @@ test('B1：createDefaultData 返回默认副本，两次调用不共享引用', 
   assert.notEqual(a.keywords, b.keywords, '两次调用必须给出不同数组引用');
   a.keywords.push('污染');
   assert.deepEqual(b.keywords, ['外包', '外派', '培训']);
-  assert.deepEqual(realStorage.DEFAULT_SETTINGS, { version: 1, minSalaryK: 20, enabled: true });
+  assert.deepEqual(realStorage.DEFAULT_SETTINGS, { version: 1, minSalaryK: 5, enabled: true });
   assert.deepEqual(a.companies, []);
   assert.deepEqual(a.jobs, []);
 });

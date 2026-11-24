@@ -60,7 +60,7 @@ test('createDefaultData：每次返回独立深拷贝', () => {
   const b = storage.createDefaultData();
   a.settings.minSalaryK = 99;
   a.companies.push({ name: 'x' });
-  assert.equal(b.settings.minSalaryK, 20);
+  assert.equal(b.settings.minSalaryK, 5);
   assert.equal(b.companies.length, 0);
   assert.deepEqual(b.jobs, []);
 });
@@ -70,9 +70,9 @@ test('sanitizeSettings：合法值与非法值回退', () => {
     storage.sanitizeSettings({ minSalaryK: 30, enabled: false }),
     { version: 1, minSalaryK: 30, enabled: false }
   );
-  assert.equal(storage.sanitizeSettings({ minSalaryK: -1 }).minSalaryK, 20);
-  assert.equal(storage.sanitizeSettings({ minSalaryK: 2000 }).minSalaryK, 20);
-  assert.equal(storage.sanitizeSettings({ minSalaryK: 'abc' }).minSalaryK, 20);
+  assert.equal(storage.sanitizeSettings({ minSalaryK: -1 }).minSalaryK, 5);
+  assert.equal(storage.sanitizeSettings({ minSalaryK: 2000 }).minSalaryK, 5);
+  assert.equal(storage.sanitizeSettings({ minSalaryK: 'abc' }).minSalaryK, 5);
   assert.equal(storage.sanitizeSettings({ minSalaryK: 0 }).minSalaryK, 0, '阈值 0 合法');
   assert.equal(storage.sanitizeSettings({ enabled: 'yes' }).enabled, true, '非法 enabled 回退默认');
 });
@@ -137,7 +137,7 @@ test('异步 addJob / removeJob：jobId 键、组合键回退与去重', async (
 
 test('异步 setSettings：局部更新不重置其他字段，非法值回退', async () => {
   reset();
-  assert.equal((await storage.getSettings()).minSalaryK, 20);
+  assert.equal((await storage.getSettings()).minSalaryK, 5);
 
   let s = await storage.setSettings({ minSalaryK: 25 });
   assert.equal(s.minSalaryK, 25);
@@ -147,7 +147,7 @@ test('异步 setSettings：局部更新不重置其他字段，非法值回退',
   assert.equal(s.enabled, false);
 
   s = await storage.setSettings({ minSalaryK: 5000 });
-  assert.equal(s.minSalaryK, 20, '越界值回退默认 20');
+  assert.equal(s.minSalaryK, 5, '越界值回退默认 5');
 });
 
 test('异步 importBackup：settings/companies/jobs 三类合并去重', async () => {
@@ -181,7 +181,7 @@ test('异步 getAllData：读取时统一规范化脏数据', async () => {
     jobs: [{ key: 'jobId:a' }, { key: 'jobId:a' }]
   };
   const data = await storage.getAllData();
-  assert.equal(data.settings.minSalaryK, 20, '越界阈值被规范化');
+  assert.equal(data.settings.minSalaryK, 5, '越界阈值被规范化');
   assert.equal(data.companies.length, 1);
   assert.equal(data.jobs.length, 1);
 });

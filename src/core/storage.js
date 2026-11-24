@@ -3,7 +3,7 @@
  *
  * 存储结构（单一 key，保证原子性）：
  * {
- *   settings:  { version: 1, minSalaryK: 20, enabled: true },
+ *   settings:  { version: 1, minSalaryK: 5, enabled: true },
  *   companies: [{ name, reason, createdAt }],
  *   jobs:      [{ key, jobId, company, title, location, salaryText, reason, createdAt }],
  *   keywords:  ['外包', '外派', '培训']
@@ -17,7 +17,7 @@
   'use strict';
 
   var STORAGE_KEY = 'bossFilterData';
-  var DEFAULT_SETTINGS = { version: 1, minSalaryK: 20, enabled: true };
+  var DEFAULT_SETTINGS = { version: 1, minSalaryK: 5, enabled: true };
 
   // 优先复用全局核心模块；Node 单测环境下退化为 require。
   var blacklistApi = null;

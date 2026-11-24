@@ -123,7 +123,9 @@ test('诊断通道静态校验：[jk] scan 日志、BOSS_FILTER_STATS 消息与 
   assert.ok(html.includes('id="refreshStatsBtn"'), 'popup.html 应有刷新统计按钮');
   assert.ok(popupJs.includes('BOSS_FILTER_STATS'), 'popup.js 应请求诊断数据');
   assert.ok(/function loadStats/.test(popupJs), 'popup.js 应有 loadStats');
-  assert.ok(html.includes('面议/不限及识别失败的薪资一律保留'), '文案应对齐 fail-open 策略');
+  assert.ok(html.includes('低于 5K 的职位将自动隐藏'), '默认阈值应为 5K');
+  assert.ok(!html.includes('面议/不限及识别失败的薪资一律保留') &&
+    !popupJs.includes('面议/不限及识别失败的薪资一律保留'), 'Popup 不应再外显该说明文案');
 });
 
 test('salary.js：fail-open 策略与 K/万单位优先级在源码中可核查', () => {

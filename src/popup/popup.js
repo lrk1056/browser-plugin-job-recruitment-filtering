@@ -286,7 +286,7 @@
     stateBadge.textContent = data.settings.enabled ? '已开启' : '已关闭';
     stateBadge.className = data.settings.enabled ? 'badge badge-green' : 'badge badge-gray';
     $('salaryHint').textContent = data.settings.enabled
-      ? '低于 ' + data.settings.minSalaryK + 'K 的职位将自动隐藏；面议/不限及识别失败的薪资一律保留'
+      ? '低于 ' + data.settings.minSalaryK + 'K 的职位将自动隐藏'
       : '当前已暂停过滤，黑名单与薪资规则均不生效';
   }
 

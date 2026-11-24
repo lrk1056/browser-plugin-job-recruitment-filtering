@@ -23,7 +23,7 @@
 - **DOM 标记中性化**：注入页面的 `data-*` 属性与 class / id 统一改用中性前缀 `jk-`（如 `data-jk-card`、`data-jk-reason`、`jk-hidden-card`），不再出现 `boss` / `filter` 等暴露插件意图的字样；控制台日志也改为中性标签。Toast 文案仍为中文，但仅作为用户可见的界面文字，元素 id / class 已中性化。
 - **观察范围收敛**：`MutationObserver` 挂在 `documentElement` 上，**只监听 `childList + subtree`**，不再监听 `characterData`；回调里按卡片 / 列表容器选择器过滤节点，只有相关增删才触发防抖重扫。挂到 `documentElement` 而非某个列表容器，是为了耐受站内路由对 `<head>` / 列表区域的整体替换——旧容器上的观察者会随容器一起失效。搜索框输入、聊天输入等无关文本变化不会触发回调；薪资文本就地变化由配置变化时的全量重算路径覆盖。
 - **样式自愈（无需手动刷新）**：从首页 / 推荐页经站内跳转到职位列表页时，站点可能替换 `<head>` 并移除 manifest 注入的 `content.css`，导致悬浮按钮退化成浏览器默认灰框。`content.js` 内嵌一份与 `content.css` 逐字一致的样式副本（由 `tests/spa-navigation.test.js` 强制同步），先于按钮注入写入固定 id 的 `<style jk-runtime-style>`；全局观察者发现样式节点失联即重建，`popstate` 路由回退与每次卡片扫描也会顺带校验。全程不调用 `fetch` / XHR，不产生任何网络请求。
-- **首屏注入不依赖异步配置**：`init()` 先做一次纯 DOM 的**即时首扫**（发现卡片并注入按钮），随后才异步读取 `chrome.storage` 套用真实阈值 / 开关 / 黑名单。原因是 `content_scripts` 以 `document_idle` 注入时 `window.load` 往往已派发、且首次 `storage` 读取可能挂起，若把首次扫描挂在 `await getAllData()` 之后，就会出现「卡片已显示但按钮不出现、刷新后才恢复」。配置就绪前 `configReady=false`，卡片一律不隐藏，避免用默认 20K 阈值产生可见闪烁；`readyState==='complete'` 时不再注册永远不会被触发的 `load` 监听。由 `tests/first-paint.test.js` 防回归。
+- **首屏注入不依赖异步配置**：`init()` 先做一次纯 DOM 的**即时首扫**（发现卡片并注入按钮），随后才异步读取 `chrome.storage` 套用真实阈值 / 开关 / 黑名单。原因是 `content_scripts` 以 `document_idle` 注入时 `window.load` 往往已派发、且首次 `storage` 读取可能挂起，若把首次扫描挂在 `await getAllData()` 之后，就会出现「卡片已显示但按钮不出现、刷新后才恢复」。配置就绪前 `configReady=false`，卡片一律不隐藏，避免用默认 5K 阈值产生可见闪烁；`readyState==='complete'` 时不再注册永远不会被触发的 `load` 监听。由 `tests/first-paint.test.js` 防回归。
 - **权限最小化**：`manifest.json` 只申请 `storage` 权限，已移除 `host_permissions`（`content_scripts.matches` 已足以在目标页注入），无 `webRequest` / `declarativeNetRequest` / `proxy` / `tabs` 等网络拦截类权限，也无 `background` 常驻脚本。独立管理页通过 `options_ui` 注册，未新增任何权限，也不联网。
 - **层级收敛**：悬浮按钮与 Toast 的 `z-index` 从接近最大值的 `2147483000` 降为 `10000`，避免遮挡平台自身的弹窗与登录框。
 
@@ -54,7 +54,6 @@
 3. 从 BOSS 首页点「职位」进入列表页，同样不刷新，按钮应正常出现且不是浏览器默认灰框。
 4. 打开 Popup：统计行显示「本次已扫描 N / 隐藏 M」，`N` 与当前卡片数一致；管理页错误列表不再新增 `tabs.id` 报错。
 5. 在 Popup 关闭总开关或改薪资阈值，卡片隐藏 / 恢复应即时生效（配置异步到位后自动重算）。
-6. 自动化校验：`cd boss-job-filter && node --test tests/*.test.js`，全量通过即无回归。
 
 ## 使用
 
@@ -62,7 +61,7 @@
 
 | 功能点 | 说明 | 截图 |
 | --- | --- | --- |
-| 薪资门槛 | 按薪资区间下限过滤，默认 20K，无法解析时保留 | [面板](assets/popup-salary-threshold.png) |
+| 薪资门槛 | 按薪资区间下限过滤，默认 5K，无法解析时保留 | [面板](assets/popup-salary-threshold.png) |
 | 悬浮屏蔽按钮 | 卡片右侧中部「图标 + 文字」同行按钮，一键屏蔽公司/岗位 | [列表效果](assets/list-hover-actions.png) |
 | 企业黑名单 | Popup 只展示，管理页集中维护 | [Popup](assets/popup-company-blacklist.png) · [管理页](assets/manage-company-blacklist.png) |
 | 岗位名称关键字黑名单 | 岗位名包含任一关键词即过滤，默认外包/外派/培训 | [管理页](assets/manage-keywords.png) |
@@ -78,7 +77,7 @@
 
 *图：Popup 的薪资门槛面板。顶部为总开关，面板内含最低薪资输入、统计行「本次已扫描 N / 隐藏 M」，以及关键词标签与命中数。*
 
-- 默认阈值 **20K/月**，可在 Popup 中修改（0 ~ 1000，支持小数）。
+- 默认阈值 **5K/月**，可在 Popup 中修改（0 ~ 1000，支持小数）。
 - 规则：**只在明确解析出数值下限时才做判断**；下限 < 阈值隐藏，无法解析的一律保留（fail-open）。
   - `16~21K` → 下限 16，阈值 20 时隐藏（即使上限 21 > 20）。
   - `20-50k` → 下限 20，阈值 20 时保留。
@@ -94,7 +93,7 @@
 
 ![职位列表悬浮按钮](assets/list-hover-actions.png)
 
-*图：鼠标悬浮首张卡片时，右侧中部同一行出现「屏蔽公司 / 屏蔽岗位」按钮；低于 20K 的岗位与命中关键词的岗位已在本地隐藏。*
+*图：鼠标悬浮首张卡片时，右侧中部同一行出现「屏蔽公司 / 屏蔽岗位」按钮；低于阈值（示例为 5K）的岗位与命中关键词的岗位已在本地隐藏。*
 
 鼠标悬浮在职位卡片上，卡片**右侧中部**同一行水平出现两个「图标 + 文字」轻量按钮（避开右上角薪资区，减少遮挡）：
 
@@ -339,62 +338,3 @@ boss-job-filter/
   该字段不进入任何备份函数，也不被 `importBackup` 读取。
 - **诊断通道**：content script 在内存中维护扫描统计，Pop-up 通过 `BOSS_FILTER_STATS` 消息读取；
   不写 storage、不新增权限，日志使用中性 `[jk] scan` 前缀；关键字命中单独计入 `hiddenByKeyword`。
-
-## 单元测试提示（QA）
-
-纯函数无需浏览器环境：
-
-```js
-const salary = require('./src/core/salary.js');
-const blacklist = require('./src/core/blacklist.js');
-const font = require('./src/core/font.js');
-const fields = require('./src/core/fields.js');
-
-// 薪资/地点从混合文本中拆分（PUA 需先 decode；此处为明文示例）
-fields.splitSalaryFromTitle('中级java开发工程师15-25K');
-// → { title: '中级java开发工程师', salaryText: '15-25K' }
-fields.splitSalaryFromTitle('Java开发15工程师');
-// → { title: 'Java开发15工程师', salaryText: '' }（无单位不误拆）
-fields.splitLocationFromCompany('北京·海淀区·紫竹桥');
-// → { company: '', location: '北京·海淀区·紫竹桥' }
-fields.splitLocationFromCompany('北京字节跳动科技有限公司');
-// → { company: '北京字节跳动科技有限公司', location: '' }（公司名不误拆）
-fields.isLikelyLocationText('北京·昌平区·天通苑'); // true（历史脏数据识别，展示层据此显示占位符）
-fields.isLikelyLocationText('北京字节跳动科技有限公司'); // false
-// 公司名原样保留，不再被清空；地点文本回填到空的 location 供展示。
-fields.normalizeJobFields({ title: '用友NC开发工程师15-25K', company: '北京·昌平区·天通苑', location: '', salaryText: '' });
-// → title='用友NC开发工程师', salaryText='15-25K', company='北京·昌平区·天通苑', location='北京·昌平区·天通苑'
-fields.normalizeJobFields({ title: '中级java开发工程师15-25K', company: '北京字节跳动科技有限公司',
-  location: '北京·海淀区·紫竹桥', salaryText: '' });
-// → title='中级java开发工程师', salaryText='15-25K', company='北京字节跳动科技有限公司', location='北京·海淀区·紫竹桥'（完整保留）
-
-font.decodeFontText('-K');             // '15-25K'（PUA 乱码 → 明文）
-font.decodeFontText('16-21K');              // '16-21K'（普通文本不变）
-font.hasPuaDigits('-K');               // true
-font.hasPuaDigits('15-25K');                // false
-
-salary.parseSalaryLowerBoundK('16~21K');            // 16
-salary.shouldHideBySalary('16-21K', 20);            // true
-salary.shouldHideBySalary('50K以上', 20);           // false
-blacklist.makeJobKey({ jobId: 'abc' });             // 'jobId:abc'
-blacklist.makeJobKey({ company: 'A', title: 'B', location: 'C' }); // 'A|B|C'
-
-// 薪资字段在清洗 / 导出链路中保留
-blacklist.sanitizeJobList([{ key: 'k', company: 'A', title: 'B', salaryText: '16-21K' }])[0].salaryText; // '16-21K'
-
-// 筛选纯函数（类型 / 公司名 / 岗位名，包含匹配、忽略大小写与空白）
-const data = {
-  companies: [{ name: 'A公司' }],
-  jobs: [{ company: 'A公司', title: 'JAVA开发', salaryText: '16-21K' }]
-};
-blacklist.filterBlacklist(data, { type: 'all', company: 'a公司', title: '' });   // 两条都命中
-blacklist.filterBlacklist(data, { type: 'job', company: '', title: 'java' });    // 仅 jobs 命中
-blacklist.filterBlacklist(data, { type: 'company', company: 'A', title: '' });   // 仅 companies 命中
-
-// 岗位名称关键字黑名单（包含匹配、忽略大小写与空白、空数组不过滤）
-blacklist.DEFAULT_TITLE_KEYWORDS;                              // ['外包', '外派', '培训']（冻结）
-blacklist.sanitizeKeywords(['外包', ' 外包 ', '', 123]);        // ['外包']
-blacklist.containsAnyKeyword('Java外包开发', ['外包', '培训']); // '外包'
-blacklist.isTitleBlockedByKeyword('JAVA开发', ['java']);        // true
-blacklist.containsAnyKeyword('Java开发', []);                  // ''
-```
