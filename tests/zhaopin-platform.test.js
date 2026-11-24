@@ -286,6 +286,47 @@ test('manifest：新增智联匹配，BOSS 匹配、脚本顺序与权限边界�
   assert.equal(script.js[5], 'src/content/content.js', '核心脚本顺序不得改变');
 });
 
+/**
+ * 按 Chrome match pattern 的语义判断 URL 是否命中：
+ * 只支持本清单用到的 https + 固定域名 + path 中 `*` 通配（`*` 可跨越 `/`）。
+ * 仅用于断言注入边界，避免手写规则与浏览器实际行为脱节。
+ */
+function pathMatches(pattern, url) {
+  const parsed = new URL(url);
+  const m = /^https:\/\/([^/]+)(\/.*)$/.exec(pattern);
+  if (!m || m[1] !== parsed.hostname) return false;
+  const body = m[2]
+    .split('*')
+    .map((chunk) => chunk.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
+    .join('.*');
+  return new RegExp('^' + body + '$').test(parsed.pathname);
+}
+
+/** Chrome 的实际注入判定：命中 matches 且未命中 exclude_matches。 */
+function isInjected(script, url) {
+  const hit = (script.matches || []).some((p) => pathMatches(p, url));
+  const excluded = (script.exclude_matches || []).some((p) => pathMatches(p, url));
+  return hit && !excluded;
+}
+
+test('manifest：智联 SEO 城市页 /城市/关键词/ 已覆盖，详情页与 .htm 页面被排除', () => {
+  const script = JSON.parse(read('manifest.json')).content_scripts[0];
+  const seoUrl = 'https://www.zhaopin.com/beijing/gaoxingnengjisuangongchengshi/';
+
+  assert.ok(isInjected(script, seoUrl), 'SEO 城市页应被注入');
+  assert.ok(isInjected(script, 'https://www.zhaopin.com/sh/qianduankaifa/'), '其他城市 / 关键词页同样应被注入');
+
+  const detailUrl = 'https://www.zhaopin.com/jobdetail/CC143191460J40855818507.htm';
+  assert.ok(!isInjected(script, detailUrl), '职位详情页不应注入');
+
+  const companyUrl = 'https://www.zhaopin.com/companydetail/CZ143191460.htm';
+  assert.ok(!isInjected(script, companyUrl), '公司详情页不应注入');
+
+  // 注入范围不得退化为整站通配，否则首页、登录页等非列表页也会被注入。
+  assert.ok(!script.matches.includes('https://www.zhaopin.com/*'), '不得整站通配注入');
+  assert.deepEqual(JSON.parse(read('manifest.json')).permissions, ['storage'], '权限不得扩张');
+});
+
 test('BOSS 分支选择器与链接解析规则逐字保留，平台化未污染原有适配', () => {
   const js = read('src/content/content.js');
   assert.deepEqual(extractBossLiteral(js, 'cardSelectors', '[', ']'), [

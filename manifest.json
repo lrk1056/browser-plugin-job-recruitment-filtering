@@ -28,7 +28,13 @@
       "matches": [
         "https://www.zhipin.com/web/geek/jobs*",
         "https://www.zhipin.com/web/geek/recommend*",
-        "https://www.zhaopin.com/jobs*"
+        "https://www.zhaopin.com/jobs*",
+        "https://www.zhaopin.com/*/*"
+      ],
+      "exclude_matches": [
+        "https://www.zhaopin.com/jobdetail/*",
+        "https://www.zhaopin.com/companydetail/*",
+        "https://www.zhaopin.com/*/*.htm*"
       ],
       "js": [
         "src/core/font.js",
