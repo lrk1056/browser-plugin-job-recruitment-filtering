@@ -146,7 +146,8 @@ test('Popup：平台徽标与跳转参数', () => {
   const html = read('src/popup/popup.html');
   const js = read('src/popup/popup.js');
   assert.ok(html.includes('id="platformBadge"'), 'Popup 应有平台徽标');
-  assert.ok(js.includes('applyDetectedPlatform(response.platform)'), '应从统计响应读取平台');
+  assert.ok(js.includes('applyDetectedPlatform(response.platform, response.hostname)'),
+    '应从统计响应读取平台与 hostname');
   assert.ok(js.includes("'?platform=' + encodeURIComponent(currentPlatform)"),
     '打开管理页应携带 platform 参数');
   assert.ok(js.includes('storageApi.getAllData(currentPlatform)'), 'Popup 按平台读数据');
@@ -175,8 +176,15 @@ for (const [label, cssPath, jsPath, prefix] of [
     const js = read(jsPath);
 
     // body 上写平台标识，驱动主题切换
-    assert.ok(js.includes('document.body.setAttribute(\'data-platform\', platform)'),
-      `${jsPath} 应在平台上变更时更新 body 的 data-platform`);
+    if (label === 'Popup') {
+      // Popup 在未知平台时写 none，已知平台写 boss/zhaopin
+      assert.ok(js.includes('document.body.setAttribute(\'data-platform\', known ? platform : \'none\')'),
+        `${jsPath} 应按平台识别结果更新 body 的 data-platform`);
+      assert.ok(css.includes('body[data-platform="none"]'), `${cssPath} 应有未知平台中性主题`);
+    } else {
+      assert.ok(js.includes('document.body.setAttribute(\'data-platform\', platform)'),
+        `${jsPath} 应在平台上变更时更新 body 的 data-platform`);
+    }
 
     // 默认 :root 为绿色系（BOSS），zhaopin 覆盖为蓝色系
     assert.ok(css.includes(`${prefix}primary: #16a34a`), `${cssPath} 默认主色应为 BOSS 绿`);
@@ -191,4 +199,49 @@ for (const [label, cssPath, jsPath, prefix] of [
     assert.ok(css.includes(`background: var(${prefix}background)`),
       `${cssPath} 页面背景应使用主题变量`);
   });
+}
+
+// ===== Popup 主域名判定与默认页 =====
+
+test('Popup：按主域名判定平台，伪装域不会被误判', () => {
+  const js = stripCommentsForIsolation(read('src/popup/popup.js'));
+
+  // 主域名表：仅 zhipin.com / zhaopin.com
+  assert.ok(js.includes("domain: 'zhipin.com'"), '应登记 BOSS 主域名');
+  assert.ok(js.includes("domain: 'zhaopin.com'"), '应登记智联主域名');
+
+  // 严格按主域名判定（完全相等），避免后缀伪装误判
+  assert.ok(js.includes('function platformFromDomain('), '应有主域名判定函数');
+  assert.ok(js.includes('function extractMainDomain('), '应有主域名提取函数');
+  assert.ok(js.includes('domain === PLATFORM_MAIN_DOMAINS[i].domain'),
+    '主域名判定必须使用完全相等，不能是 includes/后缀匹配');
+
+  // 不信任 content 平台串作为唯一依据，hostname 为准
+  assert.ok(js.includes('platformFromDomain(host) || normalizePlatform(reportedPlatform)'),
+    '应优先用 hostname 主域判定，平台串仅降级');
+});
+
+test('Popup：无平台时显示中性默认页', () => {
+  const html = read('src/popup/popup.html');
+  const js = read('src/popup/popup.js');
+  const css = read('src/popup/popup.css');
+
+  assert.ok(html.includes('id="noPlatformView"'), '应有默认页容器');
+  assert.ok(html.includes('id="noPlatformHost"'), '默认页应展示当前域名');
+  assert.ok(html.includes('id="platformMain"'), '平台实操区应有独立容器以便隐藏');
+
+  assert.ok(js.includes('main.hidden = !known'), '未知平台时隐藏平台实操区');
+  assert.ok(js.includes('empty.hidden = known'), '未知平台时显示默认页');
+  assert.ok(js.includes("document.body.setAttribute('data-platform', known ? platform : 'none')"),
+    '平台未知时 body 应写 none 触发中性主题');
+
+  assert.ok(css.includes('.no-platform-view[hidden]'), '默认页应支持 hidden 切换');
+  assert.ok(css.includes('body[data-platform="none"]'), '应有未知平台的中性主题');
+});
+
+/** 轻量剥注释，仅用于静态源码断言。 */
+function stripCommentsForIsolation(code) {
+  return code
+    .replace(/\/\*[\s\S]*?\*\//g, '')
+    .replace(/(^|[^:])\/\/[^\n]*/gm, '$1');
 }

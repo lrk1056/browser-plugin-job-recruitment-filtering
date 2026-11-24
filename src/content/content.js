@@ -1192,7 +1192,16 @@
         if (message && message.type === 'BOSS_FILTER_STATS') {
           if (typeof sendResponse === 'function') {
             // 平台信息搭便车：Popup 无需新增 tabs 消息/查询即可确认当前平台。
-            sendResponse({ ok: true, platform: PLATFORM_ID, stats: collectDiagnostics() });
+            // hostname 为页面真实主域（ground truth），Popup 据此按主域名判定平台，
+            // 不信任可能被误判的平台字符串，避免后缀伪装域名造成错误着色。
+            var host = '';
+            try {
+              host = (typeof location !== 'undefined' && location && location.hostname)
+                ? String(location.hostname) : '';
+            } catch (err) {
+              host = '';
+            }
+            sendResponse({ ok: true, platform: PLATFORM_ID, hostname: host, stats: collectDiagnostics() });
           }
           return false;
         }

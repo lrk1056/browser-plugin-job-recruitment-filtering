@@ -187,55 +187,139 @@
     }
   }
 
+  /** 支持的平台主域名（registrable domain），严格按主域匹配，避免后缀/子域伪装误判。 */
+  var PLATFORM_MAIN_DOMAINS = [
+    { platform: 'boss', domain: 'zhipin.com' },
+    { platform: 'zhaopin', domain: 'zhaopin.com' }
+  ];
+
   /**
-   * 规范化平台标识：复用 storage 暴露的 normalizePlatform，缺失时降级为本地实现。
+   * 规范化平台标识：仅接受 boss / zhaopin，其余返回空串（表示未知平台）。
+   * 注意：这里不再把未知值兜底成 boss，避免默认页被误判为某个平台。
    * @param {*} value 原始平台值
-   * @returns {string} boss / zhaopin
+   * @returns {string} boss / zhaopin / ''
    */
   function normalizePlatform(value) {
     if (storageApi && typeof storageApi.normalizePlatform === 'function') {
-      return storageApi.normalizePlatform(value);
+      // storage 的 normalizePlatform 会把脏值兜底为 boss，这里只认两平台原值。
+      var text = String(value == null ? '' : value).trim().toLowerCase();
+      return text === 'boss' || text === 'zhaopin' ? text : '';
     }
-    var text = String(value == null ? '' : value).trim().toLowerCase();
-    return text === 'zhaopin' ? 'zhaopin' : 'boss';
+    var lower = String(value == null ? '' : value).trim().toLowerCase();
+    return lower === 'boss' || lower === 'zhaopin' ? lower : '';
   }
 
   /**
-   * 更新 Popup 头部的平台徽标与提示文案。
-   * @param {string} platform 平台标识
+   * 从 URL / hostname 提取规范化的主域名（小写、去端口、去 www.）。
+   * 纯字符串处理，不依赖 URL 构造器，兼容测试环境的简化 URL。
+   * @param {*} value 完整 URL 或 hostname
+   * @returns {string} 规范化主域，如 zhipin.com / zhaopin.com
+   */
+  function extractMainDomain(value) {
+    var text = String(value == null ? '' : value).trim().toLowerCase();
+    if (!text) {
+      return '';
+    }
+    // 完整 URL：取协议后到第一个 / ? # 之间的 host 部分。
+    if (text.indexOf('://') !== -1) {
+      text = text.slice(text.indexOf('://') + 3);
+    }
+    text = text.split(/[/?#]/)[0];
+    // 去掉端口与 userinfo。
+    if (text.indexOf('@') !== -1) {
+      text = text.slice(text.lastIndexOf('@') + 1);
+    }
+    text = text.split(':')[0];
+    // 去掉开头的点，保留最后两段作为主域（www.zhipin.com → zhipin.com）。
+    text = text.replace(/^\.+/, '');
+    var parts = text.split('.').filter(Boolean);
+    if (parts.length < 2) {
+      return '';
+    }
+    return parts.slice(-2).join('.');
+  }
+
+  /**
+   * 按主域名判定平台：仅当主域完全等于 zhipin.com / zhaopin.com 时命中。
+   * 这样 zhaopin.com.evil.com、evil-zhaopin.com 等伪装域都不会被误判。
+   * @param {*} value 完整 URL 或 hostname
+   * @returns {string} boss / zhaopin / ''
+   */
+  function platformFromDomain(value) {
+    var domain = extractMainDomain(value);
+    for (var i = 0; i < PLATFORM_MAIN_DOMAINS.length; i += 1) {
+      if (domain === PLATFORM_MAIN_DOMAINS[i].domain) {
+        return PLATFORM_MAIN_DOMAINS[i].platform;
+      }
+    }
+    return '';
+  }
+
+  /** 当前是否已确认处于受支持的平台页面。 */
+  var platformKnown = false;
+  /** 当前标签页主域（用于默认页展示）。 */
+  var currentHost = '';
+
+  /**
+   * 渲染 Popup 头部的平台徽标与提示文案；未知平台时显示中性默认态。
+   * @param {string} platform 平台标识，未知时传空串
    */
   function renderPlatformBadge(platform) {
-    // 在 body 上写平台标识，驱动 CSS 主题变量自动切换（BOSS 绿 / 智联蓝）。
+    var known = platformKnown;
+    // 在 body 上写平台标识，驱动 CSS 主题变量自动切换（BOSS 绿 / 智联蓝 / 默认灰）。
     if (document.body && typeof document.body.setAttribute === 'function') {
-      document.body.setAttribute('data-platform', platform);
+      document.body.setAttribute('data-platform', known ? platform : 'none');
     }
     var badge = $('platformBadge');
     if (badge) {
-      badge.textContent = platform === 'zhaopin' ? '智联招聘' : 'BOSS直聘';
-      badge.setAttribute('data-platform', platform);
+      badge.textContent = known
+        ? (platform === 'zhaopin' ? '智联招聘' : 'BOSS直聘')
+        : '未识别平台';
+      badge.setAttribute('data-platform', known ? platform : 'none');
     }
     var hint = $('headerHint');
     if (hint) {
-      hint.textContent = '仅隐藏' + (platform === 'zhaopin' ? '智联' : 'BOSS') +
-        '列表中的职位卡片，不干预网络请求';
+      hint.textContent = known
+        ? '仅隐藏' + (platform === 'zhaopin' ? '智联' : 'BOSS') + '列表中的职位卡片，不干预网络请求'
+        : '当前页面不在支持范围内';
+    }
+    // 默认页：隐藏平台相关的实操区，展示引导卡；已知平台时恢复。
+    var main = $('platformMain');
+    if (main) {
+      main.hidden = !known;
+    }
+    var empty = $('noPlatformView');
+    if (empty) {
+      empty.hidden = known;
+    }
+    var host = $('noPlatformHost');
+    if (host) {
+      host.textContent = currentHost || '当前页面';
     }
   }
 
   /**
-   * 应用探测到的平台：仅在变化时更新徽标并重新渲染。
+   * 应用探测到的平台与 hostname。平台以主域名为准，content 平台串仅作辅助校验。
    * 平台信息由 BOSS_FILTER_STATS 响应搭载（loadStats 内部已有 tabs.sendMessage），
    * 不新增消息通道，避免改动 lastError 消费次数与权限面。
-   * @param {string} platform 平台标识
+   * @param {string} reportedPlatform content script 报告的平台串
+   * @param {string} hostname content script 报告的 hostname
    */
-  function applyDetectedPlatform(platform) {
-    var next = normalizePlatform(platform);
-    if (next === currentPlatform) {
-      renderPlatformBadge(next);
-      return;
+  function applyDetectedPlatform(reportedPlatform, hostname) {
+    var host = String(hostname == null ? '' : hostname).trim();
+    if (host) {
+      currentHost = host;
     }
-    currentPlatform = next;
-    renderPlatformBadge(next);
-    refresh().catch(function () {});
+    // 主域名是判定的唯一依据；无 hostname 时退化为对上报平台串做严格校验。
+    var next = platformFromDomain(host) || normalizePlatform(reportedPlatform);
+    var known = Boolean(next);
+    var changed = known && next !== currentPlatform;
+    currentPlatform = known ? next : currentPlatform;
+    platformKnown = known;
+    renderPlatformBadge(currentPlatform);
+    if (changed) {
+      refresh().catch(function () {});
+    }
   }
 
   /**
@@ -307,6 +391,8 @@
         showNoStats();
         return;
       }
+      // 平台判定完全依赖内容脚本回报的 hostname（见下方响应处理），
+      // 不读取 tab.url —— 那会需要 tabs 权限，与最小权限边界冲突。
       try {
         chrome.tabs.sendMessage(tab.id, { type: 'BOSS_FILTER_STATS' }, function (response) {
           try {
@@ -315,8 +401,9 @@
               var stats = response.stats;
               // 平台信息搭便车：BOSS_FILTER_STATS 已走 tabs.sendMessage，
               // 不新增消息/查询，避免额外 lastError 消费与权限占用。
-              if (response.platform) {
-                applyDetectedPlatform(response.platform);
+              // hostname 为主域判定的依据，platform 串仅作无 hostname 时的降级。
+              if (response.platform || response.hostname) {
+                applyDetectedPlatform(response.platform, response.hostname);
               }
               var keywordCount = Number(stats.hiddenByKeyword) || 0;
               var hiddenCount = (Number(stats.hiddenBySalary) || 0) +
@@ -674,6 +761,8 @@
 
   document.addEventListener('DOMContentLoaded', function () {
     bindEvents();
+    // 初始为未知平台（中性默认页），待统计响应带回主域名后再切换主题与数据桶。
+    platformKnown = false;
     renderPlatformBadge(currentPlatform);
     refresh().catch(function (err) {
       showStatus('读取配置失败：' + err.message, 'error');

@@ -20,7 +20,20 @@
 
   <div id="statusBar" class="status-bar" role="status" aria-live="polite"></div>
 
-  <main class="popup-main">
+  <!-- 默认页：当前标签页不属于任何受支持平台时显示，隐藏平台相关的实操区 -->
+  <section id="noPlatformView" class="no-platform-view" hidden>
+    <div class="no-platform-icon" aria-hidden="true">🌐</div>
+    <h2>插件已就绪</h2>
+    <p>当前页面不在支持范围内，因此没有可展示的过滤记录。</p>
+    <p class="no-platform-sub">请在 <b>BOSS 直聘</b> 或 <b>智联招聘</b> 的职位列表页打开本插件，即可查看该平台的黑名单与筛选统计。</p>
+    <div class="no-platform-domain">当前页面：<span id="noPlatformHost">当前页面</span></div>
+    <div class="no-platform-links">
+      <a href="https://www.zhipin.com/web/geek/jobs" target="_blank" rel="noopener noreferrer">前往 BOSS 直聘</a>
+      <a href="https://www.zhaopin.com/" target="_blank" rel="noopener noreferrer">前往智联招聘</a>
+    </div>
+  </section>
+
+  <main class="popup-main" id="platformMain">
     <div class="tool-row">
       <button type="button" id="openManageBtn" class="btn btn-mini">打开管理页</button>
       <span class="tool-hint">集中查看与维护当前平台黑名单</span>
