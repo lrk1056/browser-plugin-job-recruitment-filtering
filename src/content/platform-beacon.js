@@ -12,30 +12,34 @@
 (function () {
   'use strict';
 
-  var BEACON_KEY = 'bossFilterPlatformBeacon';
+  /**
+   * 轻量平台信标 content script（消息应答版）。
+   *
+   * 不向共享 storage 写入任何状态——此前写入单一 key 的做法会在用户离开平台页面后
+   * 残留旧 URL，导致 Popup 误判；也造成多条异步读取路径相互竞态而闪烁。
+   * 现在改为被动应答 Popup 的 BOSS_FILTER_PROBE 消息，直接回报本页 URL，
+   * 使 Popup 始终以「当前活动标签页」为准，天然避免跨标签页污染与陈旧状态。
+   */
 
-  function writeBeacon() {
-    if (typeof chrome === 'undefined' || !chrome.storage || !chrome.storage.local) {
-      return;
-    }
-    var payload = {};
-    payload[BEACON_KEY] = {
-      url: (typeof location !== 'undefined' && location && location.href) ? String(location.href) : '',
-      hostname: (typeof location !== 'undefined' && location && location.hostname)
-        ? String(location.hostname) : '',
-      updatedAt: Date.now()
-    };
-    try {
-      chrome.storage.local.set(payload);
-    } catch (err) {
-      // 存储不可用时静默降级：Popup 仍能通过招聘页 content.js 的 hostname 识别。
-    }
+  function currentUrl() {
+    return (typeof location !== 'undefined' && location && location.href)
+      ? String(location.href) : '';
   }
 
-  // 立即写入，并在站内路由（pushState / popstate）后更新。
-  writeBeacon();
-
-  if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
-    window.addEventListener('popstate', writeBeacon);
+  if (typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.onMessage) {
+    chrome.runtime.onMessage.addListener(function (message, sender, sendResponse) {
+      if (message && message.type === 'BOSS_FILTER_PROBE') {
+        if (typeof sendResponse === 'function') {
+          sendResponse({
+            ok: true,
+            url: currentUrl(),
+            hostname: (typeof location !== 'undefined' && location && location.hostname)
+              ? String(location.hostname) : ''
+          });
+        }
+        return false;
+      }
+      return false;
+    });
   }
 })();

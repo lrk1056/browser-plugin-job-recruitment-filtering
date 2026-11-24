@@ -182,7 +182,7 @@ for (const [label, cssPath, jsPath, prefix] of [
     // body 上写平台标识，驱动主题切换
     if (label === 'Popup') {
       // Popup 在未知平台时写 none，已知平台写 boss/zhaopin
-      assert.ok(js.includes('document.body.setAttribute(\'data-platform\', known ? platform : \'none\')'),
+      assert.ok(js.includes('document.body.setAttribute(\'data-platform\', value)'),
         `${jsPath} 应按平台识别结果更新 body 的 data-platform`);
       assert.ok(css.includes('body[data-platform="none"]'), `${cssPath} 应有未知平台中性主题`);
     } else {
@@ -224,9 +224,10 @@ test('Popup：URL 只需包含一级主域名即可判定平台', () => {
   assert.ok(js.includes("var next = host ? platformFromDomain(host) : normalizePlatform(reportedPlatform)"),
     'hostname 存在时按主域判定，平台串仅在无 hostname 时降级');
 
-  // 通过轻量信标读取当前页面 URL（无需 tabs 权限 / tab.url）
-  assert.ok(js.includes("var BEACON_KEY = 'bossFilterPlatformBeacon'"), '应读取平台信标');
-  assert.ok(js.includes("beacon['url']"), '应从信标读取 URL 判定平台');
+  // 平台判定走单一的 BOSS_FILTER_STATS 消息通道（当前活动标签页），不读共享 storage、不读 tab.url
+  assert.ok(js.includes("chrome.tabs.sendMessage(tab.id, { type: 'BOSS_FILTER_STATS' }"),
+    '应通过统计消息搭载当前页 hostname 判平台');
+  assert.ok(!js.includes('readBeacon'), '不应再从共享 storage 信标读取（会残留旧平台）');
   assert.ok(!/tab\.url/.test(js), 'Popup 不得读取 tab.url（保持仅 storage 权限）');
 });
 
@@ -241,8 +242,10 @@ test('Popup：无平台时显示中性默认页', () => {
 
   assert.ok(js.includes('main.hidden = !known'), '未知平台时隐藏平台实操区');
   assert.ok(js.includes('empty.hidden = known'), '未知平台时显示默认页');
-  assert.ok(js.includes("document.body.setAttribute('data-platform', known ? platform : 'none')"),
-    '平台未知时 body 应写 none 触发中性主题');
+  assert.ok(js.includes("var value = known ? platform : 'none'"),
+    '平台未知时值应为 none 触发中性主题');
+  assert.ok(js.includes('document.body.setAttribute(\'data-platform\', value)'),
+    'body 应写入当前平台态值');
 
   assert.ok(css.includes('.no-platform-view[hidden]'), '默认页应支持 hidden 切换');
   assert.ok(css.includes('body[data-platform="none"]'), '应有未知平台的中性主题');
@@ -317,7 +320,7 @@ test('content.js：仅在招聘页路径注入屏蔽按钮', () => {
     '只有招聘页路径才注入悬浮按钮');
 });
 
-test('轻量平台信标：全站注入两平台域名，写 URL 到 storage，无 DOM 操作', () => {
+test('轻量平台信标：全站注入两平台域名，消息应答当前页 URL，无 DOM 与共享存储写入', () => {
   const manifest = JSON.parse(read('manifest.json'));
   const beacon = manifest.content_scripts.find((s) =>
     (s.js || []).some((j) => j.includes('platform-beacon.js')));
@@ -327,7 +330,39 @@ test('轻量平台信标：全站注入两平台域名，写 URL 到 storage，�
   assert.ok(!beacon.css, '信标不应注入 CSS');
 
   const js = read('src/content/platform-beacon.js');
-  assert.ok(js.includes("var BEACON_KEY = 'bossFilterPlatformBeacon'"), '应写入约定 storage key');
-  assert.ok(js.includes('chrome.storage.local.set'), '应写 storage.local');
+  assert.ok(js.includes("message.type === 'BOSS_FILTER_PROBE'"), '应应答平台探测消息');
+  assert.ok(js.includes('url: currentUrl()'), '应回报当前页 URL');
+  assert.ok(!js.includes('chrome.storage.local.set'), '不得写共享 storage（避免陈旧状态）');
   assert.ok(!/document\.(createElement|querySelector|body)/.test(js), '信标不得操作 DOM');
+});
+
+// ===== Popup 路由切换：离开重置 + 防闪烁 =====
+
+test('Popup 离开平台页重置默认页：无有效响应时清空平台状态', () => {
+  const js = stripCommentsForIsolation(read('src/popup/popup.js'));
+  const probe = js.slice(js.indexOf('function probePlatform('), js.indexOf('function loadStats('));
+
+  // 顺序降级探测：统计无响应 → probePlatform；仍无响应则调用 applyDetectedPlatform('', '') 重置
+  assert.ok(js.includes('function probePlatform('), '应有顺序降级探测函数');
+  const resets = (probe.match(/applyDetectedPlatform\('', ''\)/g) || []).length;
+  assert.ok(resets >= 3, `探测无响应时应重置默认页（至少 3 处），实际 ${resets}`);
+  assert.ok(js.includes('probePlatform(tab.id, seq)'), '统计无响应后应降级探测当前页');
+
+  // 平台探测统一走当前活动 tab 的消息响应，不再读共享 storage（避免残留旧平台）
+  assert.ok(!js.includes('readBeacon'), '不得从共享信标读取平台（离开平台页后残留）');
+});
+
+test('Popup 平台切换防闪烁：序号守卫丢弃过期响应 + 跟随标签页切换/导航', () => {
+  const js = stripCommentsForIsolation(read('src/popup/popup.js'));
+  const loadStats = js.slice(js.indexOf('function loadStats('), js.indexOf('function refresh('));
+
+  assert.ok(js.includes('var detectSeq = 0'), '应有探测序号');
+  assert.ok(loadStats.includes('var seq = ++detectSeq'), '每次探测应自增序号');
+  assert.ok(loadStats.includes('if (seq !== detectSeq)'), '应丢弃过期响应，避免平台间闪烁');
+
+  // 标签页切换 / 导航监听，重新探测（仍走唯一的守卫通道）
+  assert.ok(js.includes('function watchTabChanges('), '应有标签页变化监听');
+  assert.ok(js.includes('chrome.tabs.onActivated.addListener(onActivated)'), '应监听标签页激活');
+  assert.ok(js.includes('chrome.tabs.onUpdated.addListener(onUpdated)'), '应监听标签页导航');
+  assert.ok(js.includes('watchTabChanges();'), '初始化应启动监听');
 });

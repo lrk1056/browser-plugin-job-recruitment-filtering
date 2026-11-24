@@ -187,34 +187,6 @@
     }
   }
 
-  /** 轻量信标写入的 storage key（见 src/content/platform-beacon.js）。 */
-  var BEACON_KEY = 'bossFilterPlatformBeacon';
-
-  /**
-   * 读取平台信标：轻量 content script 在两个主域的任意页面写入当前 URL，
-   * Popup 据此识别平台，无需读取 tab.url，也无需 tabs 权限。
-   * @param {function(object|null): void} callback 接收信标对象或 null
-   */
-  function readBeacon(callback) {
-    if (typeof chrome === 'undefined' || !chrome.storage || !chrome.storage.local ||
-        typeof chrome.storage.local.get !== 'function') {
-      callback(null);
-      return;
-    }
-    try {
-      chrome.storage.local.get(BEACON_KEY, function (result) {
-        try {
-          void (chrome.runtime && chrome.runtime.lastError);
-          callback(result && result[BEACON_KEY] ? result[BEACON_KEY] : null);
-        } catch (err) {
-          callback(null);
-        }
-      });
-    } catch (err) {
-      callback(null);
-    }
-  }
-
   /**
    * 支持的平台一级主域名。Popup 侧的 URL 校验只判断「是否包含一级主域名」，
    * 与内容脚本的招聘页路径/列表元素校验各司其职：
@@ -265,23 +237,37 @@
   var platformKnown = false;
   /** 当前标签页主域（用于默认页展示）。 */
   var currentHost = '';
+  /** 平台探测序号：每次发起新探测自增，过期响应一律丢弃，杜绝切换平台时的闪烁。 */
+  var detectSeq = 0;
 
   /**
    * 渲染 Popup 头部的平台徽标与提示文案；未知平台时显示中性默认态。
    * @param {string} platform 平台标识，未知时传空串
    */
+  /** 上一次已渲染的平台态，用于幂等渲染：同一平台重复更新不产生任何 DOM 写入，杜绝闪烁。 */
+  var lastRenderedKey = null;
+
   function renderPlatformBadge(platform) {
     var known = platformKnown;
+    var value = known ? platform : 'none';
+    // 幂等：状态未变化（含重复探测、storage 变化引起的二次渲染）时直接返回，
+    // 不重写 body/badge，避免切换平台时同一值被反复写入造成视觉闪烁。
+    var key = value + '|' + currentHost;
+    if (key === lastRenderedKey) {
+      return;
+    }
+    lastRenderedKey = key;
+
     // 在 body 上写平台标识，驱动 CSS 主题变量自动切换（BOSS 绿 / 智联蓝 / 默认灰）。
     if (document.body && typeof document.body.setAttribute === 'function') {
-      document.body.setAttribute('data-platform', known ? platform : 'none');
+      document.body.setAttribute('data-platform', value);
     }
     var badge = $('platformBadge');
     if (badge) {
       badge.textContent = known
         ? (platform === 'zhaopin' ? '智联招聘' : 'BOSS直聘')
         : '未识别平台';
-      badge.setAttribute('data-platform', known ? platform : 'none');
+      badge.setAttribute('data-platform', value);
     }
     var hint = $('headerHint');
     if (hint) {
@@ -313,19 +299,22 @@
    */
   function applyDetectedPlatform(reportedPlatform, hostname) {
     var host = String(hostname == null ? '' : hostname).trim();
-    if (host) {
-      currentHost = host;
-    }
     // 主域名是判定的唯一依据：hostname 存在但不属于支持主域时，直接判为未知，
     // 不再信任 content 上报的平台串（避免其错误结果把默认页误着色）。
     // 仅在 hostname 完全缺失时才用上报平台串做严格降级。
     var next = host ? platformFromDomain(host) : normalizePlatform(reportedPlatform);
     var known = Boolean(next);
-    var changed = known && next !== currentPlatform;
-    currentPlatform = known ? next : currentPlatform;
+
+    // 离开平台页面（无有效响应）时清空宿主与平台标记，立即回到默认页；
+    // 不再保留上一次访问平台的任何状态，避免“停留在上次平台”。
+    currentHost = host || '';
+    var platformChanged = next !== currentPlatform;
+    currentPlatform = known ? next : (storageApi && storageApi.DEFAULT_PLATFORM) || 'boss';
     platformKnown = known;
+
     renderPlatformBadge(currentPlatform);
-    if (changed) {
+    // 仅在平台真正变化时重载对应平台数据；未知平台只切 UI，不读写黑名单。
+    if (known && platformChanged) {
       refresh().catch(function () {});
     }
   }
@@ -356,6 +345,45 @@
         // 无接收方或环境不支持属于正常情况，静默忽略
       }
     });
+  }
+
+/**
+   * 顺序降级探测：统计消息无响应时，向轻量信标请求当前页 URL。
+   * 与主探测共用 detectSeq 序号守卫，过期响应一律忽略；
+   * 无任何响应时重置为默认页，杜绝“离开平台后残留”。
+   * @param {number} tabId 当前标签页 id
+   * @param {number} seq 本轮探测序号
+   * @param {function(): void} onNone 无统计时的文案兜底
+   */
+  function probePlatform(tabId, seq) {
+    if (seq !== detectSeq) {
+      return;
+    }
+    if (typeof chrome === 'undefined' || !chrome.tabs || typeof chrome.tabs.sendMessage !== 'function') {
+      applyDetectedPlatform('', '');
+      return;
+    }
+    try {
+      chrome.tabs.sendMessage(tabId, { type: 'BOSS_FILTER_PROBE' }, function (probe) {
+        try {
+          void (chrome.runtime && chrome.runtime.lastError);
+          if (seq !== detectSeq) {
+            return;
+          }
+          var url = probe && probe['url'] ? String(probe['url']) : '';
+          if (platformFromDomain(url)) {
+            // 非招聘的平台页面：识别平台但不显示统计。
+            applyDetectedPlatform('', url);
+          } else {
+            applyDetectedPlatform('', '');
+          }
+        } catch (err) {
+          applyDetectedPlatform('', '');
+        }
+      });
+    } catch (err) {
+      applyDetectedPlatform('', '');
+    }
   }
 
   /**
@@ -396,50 +424,44 @@
     queryActiveTab(function (tabs) {
       var tab = tabs[0];
       if (!tab || tab.id == null) {
+        applyDetectedPlatform('', '');
         showNoStats();
         return;
       }
-      // 平台判定：优先读轻量信标 content script 写入的当前页面 URL（无需 tabs 权限），
-      // 任意 zhipin.com / zhaopin.com 页面（含非招聘页）都能识别平台；
-      // 读不到时再降级用招聘页内容脚本回报的 hostname。
-      try {
-        readBeacon(function (beacon) {
-          if (beacon && beacon['url']) {
-            var beaconPlatform = platformFromDomain(beacon['url']);
-            if (beaconPlatform) {
-              applyDetectedPlatform(beaconPlatform, beacon['url']);
-            }
-          }
-        });
-      } catch (err) {
-        // 信标读取失败时忽略，走上报 hostname 通道。
-      }
+      // 单一平台判定通道：向「当前活动标签页」的 content script 请求统计，
+      // 响应中搭载该页 hostname / platform。用序号守卫丢弃过期响应，
+      // 无有效响应时立即重置默认页——避免离开平台页面后残留旧平台，
+      // 也避免信标(storage)与统计(message)两条异步路径相互竞态造成闪烁。
+      var seq = ++detectSeq;
       try {
         chrome.tabs.sendMessage(tab.id, { type: 'BOSS_FILTER_STATS' }, function (response) {
           try {
             void (chrome.runtime && chrome.runtime.lastError);
+            if (seq !== detectSeq) {
+              return; // 过期响应（标签页已切换 / 新一轮探测已发起），忽略
+            }
             if (response && response.ok && response.stats) {
               var stats = response.stats;
-              // 平台信息搭便车：BOSS_FILTER_STATS 已走 tabs.sendMessage，
-              // 不新增消息/查询，避免额外 lastError 消费与权限占用。
-              // hostname 为主域判定的依据，platform 串仅作无 hostname 时的降级。
-              if (response.platform || response.hostname) {
-                applyDetectedPlatform(response.platform, response.hostname);
-              }
+              // 由当前页 hostname 判定平台；无 hostname 时用上报平台串降级。
+              applyDetectedPlatform(response.platform, response.hostname);
               var keywordCount = Number(stats.hiddenByKeyword) || 0;
               var hiddenCount = (Number(stats.hiddenBySalary) || 0) +
                 (Number(stats.hiddenByBlacklist) || 0) + keywordCount;
               label.textContent = '本次已扫描 ' + stats.scanned + ' / 隐藏 ' + hiddenCount;
               setKeywordHit(keywordCount);
             } else {
+              // 统计无响应：立即显示无统计文案，再顺序降级探测信标拿当前页 URL。
               showNoStats();
+              probePlatform(tab.id, seq);
             }
           } catch (err) {
             showNoStats();
+            probePlatform(tab.id, seq);
           }
         });
       } catch (err) {
         showUnavailable();
+        probePlatform(tab.id, seq);
       }
     }, showUnavailable);
   }
@@ -780,15 +802,68 @@
     bindImport('importJobsBtn', 'importJobsFile', 'jobs');
   }
 
+  /**
+   * 监听标签页切换 / 导航：Popup 打开期间若用户切到其它标签页或当前页发生导航，
+   * 立即重新探测当前活动页平台，保证 UI 始终与当前 URL 一致。
+   * 这些事件只触发 loadStats()（内部走唯一的守卫探测通道），不直接改平台状态，
+   * 因此不会与初始化探测竞态。
+   */
+  function watchTabChanges() {
+    if (typeof chrome === 'undefined' || !chrome.tabs) {
+      return;
+    }
+    var onActivated = function () {
+      loadStats();
+    };
+    var onUpdated = function (tabId, changeInfo, tab) {
+      // 只关心导航（URL 变化）与加载完成；且限当前活动标签页，避免后台页干扰。
+      if (!changeInfo || (!changeInfo.url && changeInfo.status !== 'complete')) {
+        return;
+      }
+      queryActiveTab(function (tabs) {
+        var active = tabs[0];
+        if (active && active.id === tabId) {
+          loadStats();
+        }
+      });
+    };
+    try {
+      if (chrome.tabs.onActivated && typeof chrome.tabs.onActivated.addListener === 'function') {
+        chrome.tabs.onActivated.addListener(onActivated);
+      }
+      if (chrome.tabs.onUpdated && typeof chrome.tabs.onUpdated.addListener === 'function') {
+        chrome.tabs.onUpdated.addListener(onUpdated);
+      }
+      // Popup 关闭时移除监听，避免残留回调。
+      window.addEventListener('unload', function () {
+        try {
+          if (chrome.tabs.onActivated && typeof chrome.tabs.onActivated.removeListener === 'function') {
+            chrome.tabs.onActivated.removeListener(onActivated);
+          }
+          if (chrome.tabs.onUpdated && typeof chrome.tabs.onUpdated.removeListener === 'function') {
+            chrome.tabs.onUpdated.removeListener(onUpdated);
+          }
+        } catch (err) {
+          // 卸载阶段忽略清理异常
+        }
+      });
+    } catch (err) {
+      // 环境不支持事件 API 时降级：仍由初次 loadStats() 决定平台。
+    }
+  }
+
   document.addEventListener('DOMContentLoaded', function () {
     bindEvents();
-    // 初始为未知平台（中性默认页），待统计响应带回主域名后再切换主题与数据桶。
+    // 初始为未知平台（中性默认页），首次 loadStats() 探测后再切换主题与数据桶。
     platformKnown = false;
     renderPlatformBadge(currentPlatform);
     refresh().catch(function (err) {
       showStatus('读取配置失败：' + err.message, 'error');
     });
-    // 平台由 loadStats() 的统计响应搭载，探测到后自动切到对应数据桶。
+    // 平台由 refresh() 内部的 loadStats() 统计响应搭载，探测后自动切到对应数据桶；
+    // 不在此处额外调用 loadStats()，避免重复发消息与重复探测。
+    // 监听标签页切换与导航，Popup 打开期间始终跟随当前活动页 URL。
+    watchTabChanges();
     storageApi.subscribe(function () {
       refresh().catch(function () {});
     });
