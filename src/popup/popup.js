@@ -210,10 +210,12 @@
   }
 
   /**
-   * 从 URL / hostname 提取规范化的主域名（小写、去端口、去 www.）。
+   * 从 URL / hostname 提取规范化的 hostname（小写、去协议 / 端口 / userinfo / 尾点）。
+   * 注意：这里只做清洗，不做「取最后两段」的主域压缩——平台判定必须基于完整 hostname
+   * 做 *.domain 边界匹配，压缩后再比较会把 zhaopin.com.cn 等域误当成主域。
    * 纯字符串处理，不依赖 URL 构造器，兼容测试环境的简化 URL。
    * @param {*} value 完整 URL 或 hostname
-   * @returns {string} 规范化主域，如 zhipin.com / zhaopin.com
+   * @returns {string} 规范化 hostname，如 jobs.sh.zhaopin.com
    */
   function extractMainDomain(value) {
     var text = String(value == null ? '' : value).trim().toLowerCase();
@@ -225,30 +227,39 @@
       text = text.slice(text.indexOf('://') + 3);
     }
     text = text.split(/[/?#]/)[0];
-    // 去掉端口与 userinfo。
+    // 去掉 userinfo。
     if (text.indexOf('@') !== -1) {
       text = text.slice(text.lastIndexOf('@') + 1);
     }
+    // 去掉端口。
     text = text.split(':')[0];
-    // 去掉开头的点，保留最后两段作为主域（www.zhipin.com → zhipin.com）。
-    text = text.replace(/^\.+/, '');
-    var parts = text.split('.').filter(Boolean);
-    if (parts.length < 2) {
-      return '';
-    }
-    return parts.slice(-2).join('.');
+    // 去掉首尾的点，保留完整 hostname 供边界匹配。
+    return text.replace(/^\.+|\.+$/g, '');
   }
 
   /**
-   * 按主域名判定平台：仅当主域完全等于 zhipin.com / zhaopin.com 时命中。
-   * 这样 zhaopin.com.evil.com、evil-zhaopin.com 等伪装域都不会被误判。
+   * 严格判断 hostname 是否属于指定主域及其子域（*.domain）。
+   * 规则：host 等于主域，或以「.主域」结尾。
+   * 这样 jobs.sh.zhaopin.com 命中，而 evil-zhaopin.com / zhaopin.com.evil.com 都不命中。
+   * @param {string} host 规范化 hostname
+   * @param {string} domain 主域名，如 zhaopin.com
+   * @returns {boolean} 是否命中
+   */
+  function isHostOfDomain(host, domain) {
+    var h = String(host == null ? '' : host).toLowerCase();
+    var d = String(domain == null ? '' : domain).toLowerCase();
+    return h === d || h.slice(-(d.length + 1)) === '.' + d;
+  }
+
+  /**
+   * 按主域名判定平台：host 等于主域或以「.主域」结尾才命中。
    * @param {*} value 完整 URL 或 hostname
    * @returns {string} boss / zhaopin / ''
    */
   function platformFromDomain(value) {
-    var domain = extractMainDomain(value);
+    var host = extractMainDomain(value);
     for (var i = 0; i < PLATFORM_MAIN_DOMAINS.length; i += 1) {
-      if (domain === PLATFORM_MAIN_DOMAINS[i].domain) {
+      if (isHostOfDomain(host, PLATFORM_MAIN_DOMAINS[i].domain)) {
         return PLATFORM_MAIN_DOMAINS[i].platform;
       }
     }
@@ -310,8 +321,10 @@
     if (host) {
       currentHost = host;
     }
-    // 主域名是判定的唯一依据；无 hostname 时退化为对上报平台串做严格校验。
-    var next = platformFromDomain(host) || normalizePlatform(reportedPlatform);
+    // 主域名是判定的唯一依据：hostname 存在但不属于支持主域时，直接判为未知，
+    // 不再信任 content 上报的平台串（避免其错误结果把默认页误着色）。
+    // 仅在 hostname 完全缺失时才用上报平台串做严格降级。
+    var next = host ? platformFromDomain(host) : normalizePlatform(reportedPlatform);
     var known = Boolean(next);
     var changed = known && next !== currentPlatform;
     currentPlatform = known ? next : currentPlatform;

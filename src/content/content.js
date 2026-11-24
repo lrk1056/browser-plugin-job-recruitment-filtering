@@ -149,7 +149,24 @@
   };
 
   /**
-   * 按当前站点选择适配层。非智联域名（含 Node 测试无 location 的场景）一律走 BOSS 分支。
+   * 严格判断 hostname 是否属于指定主域名及其子域（*.domain）。
+   * 规则：host 等于主域，或以「.主域」结尾；避免 evil-zhaopin.com 这类
+   * 仅后缀相同、但并非该主域子域的伪装域名被误判。
+   * @param {string} host 主机名（小写）
+   * @param {string} domain 主域名，如 zhaopin.com
+   * @returns {boolean} 是否命中
+   */
+  function isHostOfDomain(host, domain) {
+    var h = String(host == null ? '' : host).toLowerCase().replace(/^\.+|\.+$/g, '');
+    var d = String(domain == null ? '' : domain).toLowerCase().replace(/^\.+|\.+$/g, '');
+    return h === d || h.slice(-(d.length + 1)) === '.' + d;
+  }
+
+  /**
+   * 按当前站点选择适配层，严格按主域名边界匹配：
+   * - *.zhaopin.com（含 zhaopin.com 本身）→ 智联
+   * - *.zhipin.com（含 zhipin.com 本身）→ BOSS
+   * - 其它域名 / Node 无 location 的环境 → 默认 BOSS 分支（不误判为智联）。
    */
   function detectPlatform() {
     var host = '';
@@ -159,12 +176,15 @@
     } catch (err) {
       host = '';
     }
+    // 优先用注入的 platformApi 做同样的严格主域匹配；缺失时用本地 isHostOfDomain。
     if (platformApi && typeof platformApi.normalizePlatform === 'function' &&
         typeof platformApi.platformFromUrl === 'function') {
       var key = platformApi.platformFromUrl(host);
       return PLATFORM_ADAPTERS[platformApi.normalizePlatform(key)] || PLATFORM_ADAPTERS.boss;
     }
-    return /zhaopin\.com$/i.test(host) ? PLATFORM_ADAPTERS.zhaopin : PLATFORM_ADAPTERS.boss;
+    return isHostOfDomain(host, 'zhaopin.com')
+      ? PLATFORM_ADAPTERS.zhaopin
+      : PLATFORM_ADAPTERS.boss;
   }
 
   var platform = detectPlatform();

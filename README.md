@@ -18,7 +18,7 @@
 - **管理页**：标题栏用「BOSS直聘 / 智联招聘」分段控件切换平台，原有 4 个内容 Tab（公司 / 关键词 / 岗位 / 备份）不变；切换平台只换数据，不换操作入口。
 - **跳转联动**：Popup 点「打开管理页」会带上 `?platform=boss|zhaopin&tab=company|job`，管理页自动落到对应平台标签；单独打开管理页则记住上次使用的平台。
 - **主题色区分**：Popup 与管理页的主题色随当前平台自动切换——BOSS 为**绿白色系**、智联为**蓝白色系**；头部渐变、主按钮、强调边框、浅色信息态与页面底色统一联动，加深平台区分。
-- **平台判定防误判**：Popup 的平台主题严格按当前标签页**主域名**判定（`zhipin.com` → BOSS 绿，`zhaopin.com` → 智联蓝），主域来自内容脚本回报的真实 hostname；像 `zhaopin.com.evil.com`、`evil-zhaopin.com` 这类伪装域不会被误判。
+- **平台判定防误判**：严格按主域名及其子域匹配——`*.zhipin.com`（含 `zhipin.com`）→ BOSS 绿，`*.zhaopin.com`（含 `zhaopin.com`）→ 智联蓝。判定基于内容脚本回报的真实 `location.hostname`，用 `host === 主域 || host.endsWith('.' + 主域)` 的边界规则；`jobs.sh.zhaopin.com` 正常命中，而 `evil-zhaopin.com`、`notzhaopin.com`、`zhaopin.com.evil.com`、`zhaopin.com.cn` 等伪装域不会被误判。Popup 在 hostname 明确但不属于支持主域时也不会采信内容脚本上报的平台串。
 - **默认页**：当当前标签页不属于任何受支持平台时，Popup 显示中性灰蓝的「插件已就绪」引导页（提示前往 BOSS / 智联职位列表页），不再错误地套用某一平台主题或展示其它平台的数据。
 - **老数据迁移**：升级后首次读取会把原有混合数据整体迁入 **BOSS 桶**（记录补 `platform:"boss"`），智联从空开始，历史数据不丢失。
 - **备份**：导出 JSON 格式保持 v1 不变；导入时按当前平台合并写入。

@@ -140,6 +140,10 @@ test('content.js：平台识别、消息通道与平台标识透传', () => {
   assert.ok(js.includes('platform: PLATFORM_ID'), 'stats 响应应搭载平台');
   assert.ok(js.includes('storageApi.getAllData(PLATFORM_ID)'), '过滤数据按平台读取');
   assert.ok(js.includes('storageApi.addCompany(info.company, \'manual\', PLATFORM_ID)'), '屏蔽公司按平台落库');
+  // 严格主域边界匹配：不再用 /zhaopin\.com$/ 这类会误判 evil-zhaopin.com 的后缀正则
+  assert.ok(js.includes('function isHostOfDomain('), 'content 应有主域边界判定函数');
+  assert.ok(!js.includes('/zhaopin\\.com$/'), 'content 不得再用后缀正则判定智联');
+  assert.ok(js.includes("isHostOfDomain(host, 'zhaopin.com')"), '智联应按 *.zhaopin.com 判定');
 });
 
 test('Popup：平台徽标与跳转参数', () => {
@@ -210,15 +214,16 @@ test('Popup：按主域名判定平台，伪装域不会被误判', () => {
   assert.ok(js.includes("domain: 'zhipin.com'"), '应登记 BOSS 主域名');
   assert.ok(js.includes("domain: 'zhaopin.com'"), '应登记智联主域名');
 
-  // 严格按主域名判定（完全相等），避免后缀伪装误判
+  // 严格按 *.domain 边界判定，避免后缀伪装误判
   assert.ok(js.includes('function platformFromDomain('), '应有主域名判定函数');
   assert.ok(js.includes('function extractMainDomain('), '应有主域名提取函数');
-  assert.ok(js.includes('domain === PLATFORM_MAIN_DOMAINS[i].domain'),
-    '主域名判定必须使用完全相等，不能是 includes/后缀匹配');
+  assert.ok(js.includes('function isHostOfDomain('), '应有主域名边界判定函数');
+  assert.ok(js.includes("h === d || h.slice(-(d.length + 1)) === '.' + d"),
+    '主域名判定必须按 host===主域 或 以 .主域 结尾');
 
   // 不信任 content 平台串作为唯一依据，hostname 为准
-  assert.ok(js.includes('platformFromDomain(host) || normalizePlatform(reportedPlatform)'),
-    '应优先用 hostname 主域判定，平台串仅降级');
+  assert.ok(js.includes("var next = host ? platformFromDomain(host) : normalizePlatform(reportedPlatform)"),
+    'hostname 存在时只按主域判定，平台串仅在无 hostname 时降级');
 });
 
 test('Popup：无平台时显示中性默认页', () => {
