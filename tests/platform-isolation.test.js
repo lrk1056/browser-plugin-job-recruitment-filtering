@@ -250,3 +250,17 @@ function stripCommentsForIsolation(code) {
     .replace(/\/\*[\s\S]*?\*\//g, '')
     .replace(/(^|[^:])\/\/[^\n]*/gm, '$1');
 }
+
+test('Popup：绿色系元素全部走主题变量，智联主题不留 BOSS 绿', () => {
+  const css = read('src/popup/popup.css');
+
+  // 开关选中态与「已开启」徽标必须跟随主题，不能写死 BOSS 绿
+  assert.ok(css.includes('background: var(--success)'),
+    '开关选中态应使用 --success 主题变量');
+  assert.ok(/body\[data-platform="zhaopin"\][\s\S]*?--success:\s*#2563eb/.test(css),
+    '智联主题应覆盖 --success 为蓝色');
+  assert.ok(/body\[data-platform="none"\][\s\S]*?--success:\s*#64748b/.test(css),
+    '默认页主题应覆盖 --success 为中性色');
+  assert.ok(css.includes('.badge-green {\n  background: var(--primary-soft);\n  color: var(--primary-text);\n}'),
+    '「已开启」徽标应使用主题变量而非写死绿色');
+});

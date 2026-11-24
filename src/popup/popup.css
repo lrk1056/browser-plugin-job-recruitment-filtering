@@ -31,6 +31,7 @@ body[data-platform="zhaopin"] {
   --header-from: #2563eb;
   --header-to: #3b82f6;
   --focus-ring: rgba(37, 99, 235, 0.14);
+  --success: #2563eb;
   --background: #f4f6fb;
 }
 
@@ -205,8 +206,8 @@ body {
 }
 
 .badge-green {
-  background: #dcfce7;
-  color: #15803d;
+  background: var(--primary-soft);
+  color: var(--primary-text);
 }
 
 .badge-gray {
@@ -678,6 +679,7 @@ body[data-platform="none"] {
   --header-from: #475569;
   --header-to: #64748b;
   --focus-ring: rgba(100, 116, 139, 0.16);
+  --success: #64748b;
   --background: #f6f7f9;
 }
 
