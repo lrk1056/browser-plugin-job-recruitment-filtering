@@ -14,11 +14,12 @@
 
 ### 平台数据隔离
 
-- **Popup**：在 BOSS 列表页打开只显示 BOSS 的记录，在智联列表页打开只显示智联的记录；头部有平台徽标。平台通过当前标签页统计消息搭载返回，无需额外权限。
+- **Popup**：在 BOSS 页面打开只显示 BOSS 的记录，在智联页面打开只显示智联的记录；头部有平台徽标。平台由轻量信标脚本（注入两个主域的全部页面）把当前 URL 写入 `chrome.storage.local`，Popup 读取后按「URL 包含一级主域名 `zhipin.com` / `zhaopin.com`」判定，无需 `tabs` 权限、不读取 `tab.url`。
 - **管理页**：标题栏用「BOSS直聘 / 智联招聘」分段控件切换平台，原有 4 个内容 Tab（公司 / 关键词 / 岗位 / 备份）不变；切换平台只换数据，不换操作入口。
 - **跳转联动**：Popup 点「打开管理页」会带上 `?platform=boss|zhaopin&tab=company|job`，管理页自动落到对应平台标签；单独打开管理页则记住上次使用的平台。
 - **主题色区分**：Popup 与管理页的主题色随当前平台自动切换——BOSS 为**绿白色系**、智联为**蓝白色系**；头部渐变、主按钮、强调边框、浅色信息态与页面底色统一联动，加深平台区分。
-- **平台判定防误判**：严格按主域名及其子域匹配——`*.zhipin.com`（含 `zhipin.com`）→ BOSS 绿，`*.zhaopin.com`（含 `zhaopin.com`）→ 智联蓝。判定基于内容脚本回报的真实 `location.hostname`，用 `host === 主域 || host.endsWith('.' + 主域)` 的边界规则；`jobs.sh.zhaopin.com` 正常命中，而 `evil-zhaopin.com`、`notzhaopin.com`、`zhaopin.com.evil.com`、`zhaopin.com.cn` 等伪装域不会被误判。Popup 在 hostname 明确但不属于支持主域时也不会采信内容脚本上报的平台串。
+- **Popup 平台判定**：只要求 URL **包含一级主域名** `zhipin.com` / `zhaopin.com`（不要求严格边界匹配），因此在这两个站点的任意页面（含非招聘页）打开 Popup 都能正确识别平台与主题。
+- **屏蔽按钮显示条件**：悬浮的「屏蔽公司 / 屏蔽岗位」按钮只在**招聘列表页**且识别到职位卡片时出现——BOSS 路径以 `/web/geek/jobs` 或 `/web/geek/recommend` 开头；智联路径以 `/jobs` 开头，或至少两段路径（如 `/beijing/xxx/`），并显式排除 `/jobdetail/`、`/companydetail/` 详情页。非招聘页即使注入了信标也不会显示按钮或改动 DOM。
 - **默认页**：当当前标签页不属于任何受支持平台时，Popup 显示中性灰蓝的「插件已就绪」引导页（提示前往 BOSS / 智联职位列表页），不再错误地套用某一平台主题或展示其它平台的数据。
 - **老数据迁移**：升级后首次读取会把原有混合数据整体迁入 **BOSS 桶**（记录补 `platform:"boss"`），智联从空开始，历史数据不丢失。
 - **备份**：导出 JSON 格式保持 v1 不变；导入时按当前平台合并写入。
@@ -309,7 +310,8 @@ boss-job-filter/
 │   │   ├── blacklist.js          # 黑名单匹配 / 校验 / 合并去重 / 筛选 + 关键字匹配纯函数（UMD）
 │   │   └── storage.js            # chrome.storage 封装：按平台分桶（boss/zhaopin）+ v1 迁移 + 老 API 兼容（UMD）
 │   ├── content/
-│   │   ├── content.js            # 卡片识别、过滤（黑名单→关键字→薪资）、悬浮按钮、MutationObserver
+│   │   ├── content.js            # 招聘页路径判定 + 卡片识别、过滤（黑名单→关键字→薪资）、悬浮按钮、MutationObserver
+│   │   ├── platform-beacon.js    # 轻量信标：注入两平台全域页面，把 URL 写入 storage 供 Popup 判平台（不操作 DOM）
 │   │   └── content.css           # 作用域化的悬浮按钮与隐藏样式
 │   ├── popup/
 │   │   ├── popup.html            # Popup 结构（含企业/岗位黑名单双 Tab、管理页入口；平台徽标 + 企业黑名单只展示）

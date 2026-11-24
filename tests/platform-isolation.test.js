@@ -207,23 +207,27 @@ for (const [label, cssPath, jsPath, prefix] of [
 
 // ===== Popup 主域名判定与默认页 =====
 
-test('Popup：按主域名判定平台，伪装域不会被误判', () => {
+test('Popup：URL 只需包含一级主域名即可判定平台', () => {
   const js = stripCommentsForIsolation(read('src/popup/popup.js'));
 
   // 主域名表：仅 zhipin.com / zhaopin.com
   assert.ok(js.includes("domain: 'zhipin.com'"), '应登记 BOSS 主域名');
   assert.ok(js.includes("domain: 'zhaopin.com'"), '应登记智联主域名');
 
-  // 严格按 *.domain 边界判定，避免后缀伪装误判
+  // Popup 侧按「包含一级主域名」判定，不做严格边界匹配
   assert.ok(js.includes('function platformFromDomain('), '应有主域名判定函数');
-  assert.ok(js.includes('function extractMainDomain('), '应有主域名提取函数');
-  assert.ok(js.includes('function isHostOfDomain('), '应有主域名边界判定函数');
-  assert.ok(js.includes("h === d || h.slice(-(d.length + 1)) === '.' + d"),
-    '主域名判定必须按 host===主域 或 以 .主域 结尾');
+  assert.ok(js.includes("text.indexOf(PLATFORM_MAIN_DOMAINS[i].domain) !== -1"),
+    '主域名判定应为 URL 包含一级主域名');
+  assert.ok(!js.includes('function isHostOfDomain('), 'Popup 不应再做严格主域名边界匹配');
 
-  // 不信任 content 平台串作为唯一依据，hostname 为准
+  // 有 hostname 时按主域判定，平台串仅在无 hostname 时降级
   assert.ok(js.includes("var next = host ? platformFromDomain(host) : normalizePlatform(reportedPlatform)"),
-    'hostname 存在时只按主域判定，平台串仅在无 hostname 时降级');
+    'hostname 存在时按主域判定，平台串仅在无 hostname 时降级');
+
+  // 通过轻量信标读取当前页面 URL（无需 tabs 权限 / tab.url）
+  assert.ok(js.includes("var BEACON_KEY = 'bossFilterPlatformBeacon'"), '应读取平台信标');
+  assert.ok(js.includes("beacon['url']"), '应从信标读取 URL 判定平台');
+  assert.ok(!/tab\.url/.test(js), 'Popup 不得读取 tab.url（保持仅 storage 权限）');
 });
 
 test('Popup：无平台时显示中性默认页', () => {
@@ -295,4 +299,35 @@ test('Popup 默认页跳转链接必须落在 content_scripts 注入范围内', 
   assert.ok(isInjected(zhaopinLink),
     `智联跳转链接 ${zhaopinLink} 必须命中 content_scripts，否则 Popup 收不到 hostname，无法切换主题`);
   hrefs.forEach((h) => assert.ok(isInjected(h), `${h} 应命中 content_scripts`));
+});
+
+// ===== 招聘页路径判定 + 平台信标 =====
+
+test('content.js：仅在招聘页路径注入屏蔽按钮', () => {
+  const js = stripCommentsForIsolation(read('src/content/content.js'));
+
+  assert.ok(js.includes('function isRecruitPage('), '应有招聘页路径判定函数');
+  assert.ok(js.includes("path.indexOf('/web/geek/jobs') === 0"), 'BOSS 应匹配 /web/geek/jobs');
+  assert.ok(js.includes("path.indexOf('/web/geek/recommend') === 0"), 'BOSS 应匹配 /web/geek/recommend');
+  assert.ok(js.includes("path.indexOf('/jobs') === 0"), '智联应匹配 /jobs');
+  assert.ok(js.includes('segments.length >= 2'), '智联应匹配至少两段路径');
+  assert.ok(js.includes("path.indexOf('/jobdetail/') === 0"), '智联详情页应显式排除');
+  assert.ok(js.includes("path.indexOf('/companydetail/') === 0"), '智联公司页应显式排除');
+  assert.ok(js.includes('if (RECRUIT_PAGE) {\n          ensureCardPosition(card);\n          injectActions(card);'),
+    '只有招聘页路径才注入悬浮按钮');
+});
+
+test('轻量平台信标：全站注入两平台域名，写 URL 到 storage，无 DOM 操作', () => {
+  const manifest = JSON.parse(read('manifest.json'));
+  const beacon = manifest.content_scripts.find((s) =>
+    (s.js || []).some((j) => j.includes('platform-beacon.js')));
+  assert.ok(beacon, '应有平台信标 content script 配置');
+  assert.deepEqual(beacon.matches.sort(),
+    ['*://*.zhaopin.com/*', '*://*.zhipin.com/*'], '信标应覆盖两平台全域');
+  assert.ok(!beacon.css, '信标不应注入 CSS');
+
+  const js = read('src/content/platform-beacon.js');
+  assert.ok(js.includes("var BEACON_KEY = 'bossFilterPlatformBeacon'"), '应写入约定 storage key');
+  assert.ok(js.includes('chrome.storage.local.set'), '应写 storage.local');
+  assert.ok(!/document\.(createElement|querySelector|body)/.test(js), '信标不得操作 DOM');
 });

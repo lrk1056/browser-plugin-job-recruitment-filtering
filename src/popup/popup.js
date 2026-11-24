@@ -187,7 +187,39 @@
     }
   }
 
-  /** 支持的平台主域名（registrable domain），严格按主域匹配，避免后缀/子域伪装误判。 */
+  /** 轻量信标写入的 storage key（见 src/content/platform-beacon.js）。 */
+  var BEACON_KEY = 'bossFilterPlatformBeacon';
+
+  /**
+   * 读取平台信标：轻量 content script 在两个主域的任意页面写入当前 URL，
+   * Popup 据此识别平台，无需读取 tab.url，也无需 tabs 权限。
+   * @param {function(object|null): void} callback 接收信标对象或 null
+   */
+  function readBeacon(callback) {
+    if (typeof chrome === 'undefined' || !chrome.storage || !chrome.storage.local ||
+        typeof chrome.storage.local.get !== 'function') {
+      callback(null);
+      return;
+    }
+    try {
+      chrome.storage.local.get(BEACON_KEY, function (result) {
+        try {
+          void (chrome.runtime && chrome.runtime.lastError);
+          callback(result && result[BEACON_KEY] ? result[BEACON_KEY] : null);
+        } catch (err) {
+          callback(null);
+        }
+      });
+    } catch (err) {
+      callback(null);
+    }
+  }
+
+  /**
+   * 支持的平台一级主域名。Popup 侧的 URL 校验只判断「是否包含一级主域名」，
+   * 与内容脚本的招聘页路径/列表元素校验各司其职：
+   * 只要当前标签页 URL 包含 zhipin.com / zhaopin.com，就按对应平台展示记录与主题。
+   */
   var PLATFORM_MAIN_DOMAINS = [
     { platform: 'boss', domain: 'zhipin.com' },
     { platform: 'zhaopin', domain: 'zhaopin.com' }
@@ -210,56 +242,19 @@
   }
 
   /**
-   * 从 URL / hostname 提取规范化的 hostname（小写、去协议 / 端口 / userinfo / 尾点）。
-   * 注意：这里只做清洗，不做「取最后两段」的主域压缩——平台判定必须基于完整 hostname
-   * 做 *.domain 边界匹配，压缩后再比较会把 zhaopin.com.cn 等域误当成主域。
-   * 纯字符串处理，不依赖 URL 构造器，兼容测试环境的简化 URL。
-   * @param {*} value 完整 URL 或 hostname
-   * @returns {string} 规范化 hostname，如 jobs.sh.zhaopin.com
-   */
-  function extractMainDomain(value) {
-    var text = String(value == null ? '' : value).trim().toLowerCase();
-    if (!text) {
-      return '';
-    }
-    // 完整 URL：取协议后到第一个 / ? # 之间的 host 部分。
-    if (text.indexOf('://') !== -1) {
-      text = text.slice(text.indexOf('://') + 3);
-    }
-    text = text.split(/[/?#]/)[0];
-    // 去掉 userinfo。
-    if (text.indexOf('@') !== -1) {
-      text = text.slice(text.lastIndexOf('@') + 1);
-    }
-    // 去掉端口。
-    text = text.split(':')[0];
-    // 去掉首尾的点，保留完整 hostname 供边界匹配。
-    return text.replace(/^\.+|\.+$/g, '');
-  }
-
-  /**
-   * 严格判断 hostname 是否属于指定主域及其子域（*.domain）。
-   * 规则：host 等于主域，或以「.主域」结尾。
-   * 这样 jobs.sh.zhaopin.com 命中，而 evil-zhaopin.com / zhaopin.com.evil.com 都不命中。
-   * @param {string} host 规范化 hostname
-   * @param {string} domain 主域名，如 zhaopin.com
-   * @returns {boolean} 是否命中
-   */
-  function isHostOfDomain(host, domain) {
-    var h = String(host == null ? '' : host).toLowerCase();
-    var d = String(domain == null ? '' : domain).toLowerCase();
-    return h === d || h.slice(-(d.length + 1)) === '.' + d;
-  }
-
-  /**
-   * 按主域名判定平台：host 等于主域或以「.主域」结尾才命中。
-   * @param {*} value 完整 URL 或 hostname
+   * Popup 的平台判定：只判断 URL 是否包含一级主域名（zhipin.com / zhaopin.com），
+   * 不做严格的主域名边界/路径匹配——那些校验由内容脚本在招聘页上完成。
+   * 兼容传入完整 URL、hostname 或 content script 回报的 hostname。
+   * @param {*} value URL 或 hostname
    * @returns {string} boss / zhaopin / ''
    */
   function platformFromDomain(value) {
-    var host = extractMainDomain(value);
+    var text = String(value == null ? '' : value).toLowerCase();
+    if (!text) {
+      return '';
+    }
     for (var i = 0; i < PLATFORM_MAIN_DOMAINS.length; i += 1) {
-      if (isHostOfDomain(host, PLATFORM_MAIN_DOMAINS[i].domain)) {
+      if (text.indexOf(PLATFORM_MAIN_DOMAINS[i].domain) !== -1) {
         return PLATFORM_MAIN_DOMAINS[i].platform;
       }
     }
@@ -404,8 +399,21 @@
         showNoStats();
         return;
       }
-      // 平台判定完全依赖内容脚本回报的 hostname（见下方响应处理），
-      // 不读取 tab.url —— 那会需要 tabs 权限，与最小权限边界冲突。
+      // 平台判定：优先读轻量信标 content script 写入的当前页面 URL（无需 tabs 权限），
+      // 任意 zhipin.com / zhaopin.com 页面（含非招聘页）都能识别平台；
+      // 读不到时再降级用招聘页内容脚本回报的 hostname。
+      try {
+        readBeacon(function (beacon) {
+          if (beacon && beacon['url']) {
+            var beaconPlatform = platformFromDomain(beacon['url']);
+            if (beaconPlatform) {
+              applyDetectedPlatform(beaconPlatform, beacon['url']);
+            }
+          }
+        });
+      } catch (err) {
+        // 信标读取失败时忽略，走上报 hostname 通道。
+      }
       try {
         chrome.tabs.sendMessage(tab.id, { type: 'BOSS_FILTER_STATS' }, function (response) {
           try {

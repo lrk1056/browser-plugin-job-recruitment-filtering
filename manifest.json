@@ -47,6 +47,15 @@
       "css": ["src/content/content.css"],
       "run_at": "document_idle",
       "all_frames": false
+    },
+    {
+      "matches": [
+        "*://*.zhipin.com/*",
+        "*://*.zhaopin.com/*"
+      ],
+      "js": ["src/content/platform-beacon.js"],
+      "run_at": "document_idle",
+      "all_frames": false
     }
   ]
 }

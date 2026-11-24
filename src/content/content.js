@@ -195,6 +195,45 @@
   var JOBID_ATTRS = platform.jobIdAttrs;
 
   /**
+   * 是否是可显示「屏蔽公司 / 屏蔽岗位」悬浮按钮的招聘页面。
+   * 规则（按平台）：
+   * - BOSS：路径以 /web/geek/jobs 或 /web/geek/recommend 开头；
+   * - 智联：路径以 /jobs 开头，或路径段数 >= 2（如 /beijing/gaoxingnengjisuangongchengshi/）。
+   * 轻量 DOM / Node 测试环境可能没有 location.pathname：此时无法判定路径，
+   * 保持 fail-open（由后续的卡片识别决定是否注入按钮），与 detectPlatform 的降级策略一致。
+   * @returns {boolean} 是否为招聘页路径
+   */
+  function isRecruitPage() {
+    var pathname = '';
+    try {
+      pathname = (typeof location !== 'undefined' && location && location.pathname)
+        ? String(location.pathname) : '';
+    } catch (err) {
+      pathname = '';
+    }
+    if (!pathname) {
+      return true; // 无路径信息时降级为「由卡片识别决定」
+    }
+    var path = pathname.toLowerCase().replace(/\/+$/, '');
+    if (PLATFORM_ID === 'boss') {
+      return path.indexOf('/web/geek/jobs') === 0 || path.indexOf('/web/geek/recommend') === 0;
+    }
+    // 智联详情/公司页不属于招聘列表页，显式排除（与 manifest exclude_matches 一致）。
+    if (path.indexOf('/jobdetail/') === 0 || path.indexOf('/companydetail/') === 0) {
+      return false;
+    }
+    // 智联：/jobs 前缀，或至少两段路径（/xxx/xxx）。
+    if (path.indexOf('/jobs') === 0) {
+      return true;
+    }
+    var segments = path.split('/').filter(Boolean);
+    return segments.length >= 2;
+  }
+
+  /** 当前页面是否为招聘页路径（结果稳定，初始化时计算一次）。 */
+  var RECRUIT_PAGE = isRecruitPage();
+
+  /**
    * 明确带单位的数值薪资片段正则。
    * 配合 salary.js 的 normalizeSalaryText 使用：全角、各种连接号、大小写 K、空格均已被规范化；
    * 保留原始字符类是为了让 isValidCard 直接检测未规范化的卡片文本。
@@ -1008,8 +1047,12 @@
       if (!knownCards.has(card)) {
         knownCards.add(card);
         card.setAttribute('data-jk-card', '1');
-        ensureCardPosition(card);
-        injectActions(card);
+        // 只在招聘页路径且确实识别到职位卡片时注入悬浮按钮；
+        // 非招聘页（如智联首页 / 详情页）即便出现形似卡片的节点也不显示屏蔽按钮。
+        if (RECRUIT_PAGE) {
+          ensureCardPosition(card);
+          injectActions(card);
+        }
       }
       applyCardFilter(card);
     });
