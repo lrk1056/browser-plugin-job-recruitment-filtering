@@ -606,6 +606,27 @@
   }
 
   /**
+   * 默认页「打开管理页」：不指定平台上下文，交给管理页使用上次平台或默认平台。
+   * 仅显式声明一级模块为「平台管理」，不携带 platform / tab 参数。
+   */
+  function openDefaultManagePage() {
+    var url = '../manage/manage.html';
+    if (typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.getURL) {
+      url = chrome.runtime.getURL('src/manage/manage.html');
+    }
+    url += '?module=platform';
+    if (typeof chrome !== 'undefined' && chrome.tabs && chrome.tabs.create) {
+      try {
+        chrome.tabs.create({ url: url });
+        return;
+      } catch (err) {
+        // 退化为新窗口打开
+      }
+    }
+    window.open(url, '_blank');
+  }
+
+  /**
    * 重新读取存储并渲染全部区域。
    */
   async function refresh() {
@@ -657,6 +678,10 @@
    * 绑定全部事件监听。
    */
   function bindEvents() {
+    var defaultManageBtn = $('noPlatformManageBtn');
+    if (defaultManageBtn) {
+      defaultManageBtn.addEventListener('click', openDefaultManagePage);
+    }
     $('openManageBtn').addEventListener('click', openManagePage);
 
     ['tabCompany', 'tabJob'].forEach(function (tabId) {

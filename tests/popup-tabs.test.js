@@ -494,6 +494,79 @@ test('运行时：岗位删除/清空仍工作；Popup 公司黑名单改为纯�
 });
 
 
+// ===== 默认页「打开管理页」按钮：结构、样式与运行时行为 =====
+
+test('默认页按钮：HTML 单一入口、文案与 SVG 图标齐备，参数不含 platform/tab', () => {
+  const html = read(POPUP_HTML);
+  assert.equal(idCount(html, 'noPlatformManageBtn'), 1,
+    '默认页应有且仅有一个 #noPlatformManageBtn');
+  assert.ok(/id="noPlatformManageBtn"[^>]*class="btn btn-primary"/.test(html),
+    '默认页按钮应使用主按钮样式 btn btn-primary');
+  assert.ok(/class="no-platform-manage"[\s\S]*?id="noPlatformManageBtn"/.test(html),
+    '按钮应位于 .no-platform-manage 容器内');
+  // 按钮文案「打开管理页」与齿轮 SVG 图标。
+  const btnBlock = html.match(/<button type="button" id="noPlatformManageBtn"[\s\S]*?<\/button>/);
+  assert.ok(btnBlock, '应能提取默认页按钮块');
+  assert.ok(btnBlock[0].includes('打开管理页'), '按钮文案应为「打开管理页」');
+  assert.ok(/<circle cx="12" cy="12" r="3"/.test(btnBlock[0]), '齿轮 SVG 图标应保留');
+  assert.ok(/aria-hidden="true"/.test(btnBlock[0]), '装饰性 SVG 应 aria-hidden');
+});
+
+test('默认页按钮：CSS 容器与主按钮整行样式齐备', () => {
+  const css = read(POPUP_CSS);
+  assert.ok(/\.no-platform-manage\s*\{/.test(css), '应有 .no-platform-manage 样式');
+  assert.ok(/\.no-platform-manage\s*\{[\s\S]*?border-top:\s*1px dashed var\(--border\)/.test(css),
+    '.no-platform-manage 应有顶部分隔线');
+  assert.ok(/\.no-platform-manage \.btn\s*\{/.test(css), '应有 .no-platform-manage .btn 样式');
+  assert.ok(/\.no-platform-manage \.btn\s*\{[\s\S]*?width:\s*100%/.test(css),
+    '.no-platform-manage .btn 应为整行宽度');
+});
+
+test('运行时：点击默认页按钮仅打开 ?module=platform，不携带 platform/tab', async () => {
+  const env = setupPopup(sampleData());
+  await flush();
+
+  env.click('noPlatformManageBtn');
+  assert.equal(env.calls.tabsCreate.length, 1, '应通过 chrome.tabs.create 打开新标签页');
+  const created = env.calls.tabsCreate[0];
+  assert.equal(created.url, 'chrome-extension://fake/src/manage/manage.html?module=platform',
+    'URL 应为 manage.html?module=platform');
+  assert.ok(!created.url.includes('platform='), 'URL 不得携带 platform 参数');
+  assert.ok(!created.url.includes('tab='), 'URL 不得携带 tab 参数');
+  assert.equal(env.calls.windowOpen.length, 0, 'chrome.tabs.create 可用时不应退化 window.open');
+});
+
+test('运行时：默认页按钮与原 openManageBtn 互不影响，各自独立绑定', async () => {
+  const env = setupPopup(sampleData());
+  await flush();
+
+  // 先点原平台内按钮：应带 platform/tab。
+  env.click('openManageBtn');
+  assert.equal(env.calls.tabsCreate.length, 1);
+  assert.match(env.calls.tabsCreate[0].url, /[?&]platform=/);
+  assert.match(env.calls.tabsCreate[0].url, /[?&]tab=/);
+
+  // 再点默认页按钮：应只带 module=platform，且总计两次打开。
+  env.click('noPlatformManageBtn');
+  assert.equal(env.calls.tabsCreate.length, 2);
+  assert.equal(env.calls.tabsCreate[1].url, 'chrome-extension://fake/src/manage/manage.html?module=platform');
+});
+
+test('运行时：无 chrome.tabs 时默认页按钮退化为 window.open，URL 仍正确', async () => {
+  const env = setupPopup(sampleData());
+  await flush();
+  const tabsCreate = globalThis.chrome.tabs.create;
+  delete globalThis.chrome.tabs.create;
+  try {
+    env.click('noPlatformManageBtn');
+    assert.equal(env.calls.windowOpen.length, 1, '应退化为 window.open');
+    assert.equal(env.calls.windowOpen[0].url, 'chrome-extension://fake/src/manage/manage.html?module=platform');
+    assert.equal(env.calls.windowOpen[0].target, '_blank');
+  } finally {
+    globalThis.chrome.tabs.create = tabsCreate;
+  }
+});
+
 // ===== 5. 零越界（最高优先级）=====
 
 const REDLINE_FILES = [

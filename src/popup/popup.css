@@ -747,3 +747,19 @@ body[data-platform="none"] {
   border-color: var(--primary);
   background: var(--primary-soft);
 }
+
+.no-platform-manage {
+  margin-top: 18px;
+  padding-top: 16px;
+  border-top: 1px dashed var(--border);
+}
+
+.no-platform-manage .btn {
+  width: 100%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 9px 12px;
+  font-size: 12px;
+}
