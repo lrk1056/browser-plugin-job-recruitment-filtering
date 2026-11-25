@@ -29,12 +29,17 @@
         "https://www.zhipin.com/web/geek/jobs*",
         "https://www.zhipin.com/web/geek/recommend*",
         "https://www.zhaopin.com/jobs*",
-        "https://www.zhaopin.com/*/*"
+        "https://www.zhaopin.com/*/*",
+        "https://www.liepin.com/zhaopin*",
+        "https://www.liepin.com/city-*/*",
+        "https://www.liepin.com/*/zhaopin/*"
       ],
       "exclude_matches": [
         "https://www.zhaopin.com/jobdetail/*",
         "https://www.zhaopin.com/companydetail/*",
-        "https://www.zhaopin.com/*/*.htm*"
+        "https://www.zhaopin.com/*/*.htm*",
+        "https://www.liepin.com/job/*",
+        "https://www.liepin.com/a/*"
       ],
       "js": [
         "src/core/font.js",
@@ -51,7 +56,8 @@
     {
       "matches": [
         "*://*.zhipin.com/*",
-        "*://*.zhaopin.com/*"
+        "*://*.zhaopin.com/*",
+        "*://*.liepin.com/*"
       ],
       "js": ["src/content/platform-beacon.js"],
       "run_at": "document_idle",

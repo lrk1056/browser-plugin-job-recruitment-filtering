@@ -1,6 +1,6 @@
 /* 独立管理页样式：四 Tab（公司 / 岗位名称关键字 / 岗位 / 备份）、宽表格、清晰层级、响应式；命名统一用中性前缀 jk-。
  * 主题色按平台自动切换：CSS 变量定义在 :root，
- * JS 在 body 上写 data-platform="boss|zhaopin" 触发对应覆盖。 */
+ * JS 在 body 上写 data-platform="boss|zhaopin|liepin|none" 触发对应覆盖。 */
 :root {
   /* BOSS 直聘：绿白色系（默认） */
   --jk-primary: #16a34a;
@@ -35,6 +35,21 @@ body[data-platform="zhaopin"] {
   --jk-tag-bg: #e8f0fe;
   --jk-tag-text: #1d4ed8;
   --jk-background: #f4f6fb;
+}
+
+/* 猎聘：橙白色系 */
+body[data-platform="liepin"] {
+  --jk-primary: #ea580c;
+  --jk-primary-dark: #c2410c;
+  --jk-primary-soft: #fff7ed;
+  --jk-primary-border: #fed7aa;
+  --jk-primary-text: #c2410c;
+  --jk-header-from: #ea580c;
+  --jk-header-to: #f97316;
+  --jk-focus-ring: rgba(234, 88, 12, 0.16);
+  --jk-tag-bg: #ffedd5;
+  --jk-tag-text: #c2410c;
+  --jk-background: #fdf8f4;
 }
 
 * {

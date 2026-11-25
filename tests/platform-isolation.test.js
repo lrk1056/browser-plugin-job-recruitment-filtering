@@ -277,10 +277,10 @@ test('Popup 默认页跳转链接必须落在 content_scripts 注入范围内', 
   const manifest = JSON.parse(read('manifest.json'));
   const script = manifest.content_scripts[0];
 
-  // 从默认页提取两个跳转链接的 href
+  // 从默认页提取跳转链接的 href
   const hrefs = Array.from(html.matchAll(/class="no-platform-links"[\s\S]*?<\/div>/g))
     .flatMap((block) => Array.from(block[0].matchAll(/href="(https:\/\/[^"]+)"/g), (m) => m[1]));
-  assert.equal(hrefs.length, 2, '默认页应有 BOSS 与智联两个跳转链接');
+  assert.equal(hrefs.length, 3, '默认页应有 BOSS / 智联 / 猎聘三个跳转链接');
 
   // Chrome match pattern 的简化判定（与 zhaopin-platform.test.js 一致）
   function pathMatches(pattern, urlText) {
@@ -297,6 +297,7 @@ test('Popup 默认页跳转链接必须落在 content_scripts 注入范围内', 
   }
 
   assert.ok(hrefs.some((h) => h.includes('zhipin.com')), '应有 BOSS 链接');
+  assert.ok(hrefs.some((h) => h.includes('liepin.com')), '应有猎聘链接');
   const zhaopinLink = hrefs.find((h) => h.includes('zhaopin.com'));
   assert.ok(zhaopinLink, '应有智联链接');
   assert.ok(isInjected(zhaopinLink),
@@ -320,13 +321,13 @@ test('content.js：仅在招聘页路径注入屏蔽按钮', () => {
     '只有招聘页路径才注入悬浮按钮');
 });
 
-test('轻量平台信标：全站注入两平台域名，消息应答当前页 URL，无 DOM 与共享存储写入', () => {
+test('轻量平台信标：全站注入三平台域名，消息应答当前页 URL，无 DOM 与共享存储写入', () => {
   const manifest = JSON.parse(read('manifest.json'));
   const beacon = manifest.content_scripts.find((s) =>
     (s.js || []).some((j) => j.includes('platform-beacon.js')));
   assert.ok(beacon, '应有平台信标 content script 配置');
   assert.deepEqual(beacon.matches.sort(),
-    ['*://*.zhaopin.com/*', '*://*.zhipin.com/*'], '信标应覆盖两平台全域');
+    ['*://*.liepin.com/*', '*://*.zhaopin.com/*', '*://*.zhipin.com/*'], '信标应覆盖三平台全域');
   assert.ok(!beacon.css, '信标不应注入 CSS');
 
   const js = read('src/content/platform-beacon.js');
@@ -365,4 +366,58 @@ test('Popup 平台切换防闪烁：序号守卫丢弃过期响应 + 跟随标�
   assert.ok(js.includes('chrome.tabs.onActivated.addListener(onActivated)'), '应监听标签页激活');
   assert.ok(js.includes('chrome.tabs.onUpdated.addListener(onUpdated)'), '应监听标签页导航');
   assert.ok(js.includes('watchTabChanges();'), '初始化应启动监听');
+});
+
+// ===== 猎聘平台支持 =====
+
+test('猎聘：storage 支持 liepin 平台桶且与现有平台隔离', async () => {
+  reset();
+  await storage.addCompany('猎聘公司', 'manual', 'liepin');
+  await storage.addCompany('BOSS公司', 'manual', 'boss');
+  await storage.addCompany('智联公司', 'manual', 'zhaopin');
+  await storage.setSettings({ minSalaryK: 18 }, 'liepin');
+  await storage.setSettings({ minSalaryK: 20 }, 'boss');
+  const lp = await storage.getAllData('liepin');
+  const bs = await storage.getAllData('boss');
+  const zp = await storage.getAllData('zhaopin');
+  assert.deepEqual(lp.companies.map((x) => x.name), ['猎聘公司']);
+  assert.deepEqual(bs.companies.map((x) => x.name), ['BOSS公司']);
+  assert.deepEqual(zp.companies.map((x) => x.name), ['智联公司']);
+  assert.equal(lp.settings.minSalaryK, 18);
+  assert.equal(bs.settings.minSalaryK, 20);
+  assert.equal(zp.settings.minSalaryK, 5);
+});
+
+test('猎聘：content 适配表与招聘页路径判定', () => {
+  const js = stripCommentsForIsolation(read('src/content/content.js'));
+  assert.ok(js.includes("liepin: {\n      id: 'liepin'"), '应有猎聘适配表');
+  assert.ok(js.includes('.left-list-box .job-list-item'), '应识别新版猎聘卡片');
+  assert.ok(js.includes('ul.sojob-list > li'), '应兼容旧版猎聘卡片');
+  assert.ok(js.includes("salary: ['.salary', '.text-warning'"), '薪资应优先用 .salary 节点');
+  assert.ok(js.includes("isHostOfDomain(host, 'liepin.com')"), '应按 liepin.com 主域识别');
+  assert.ok(js.includes("path.indexOf('/zhaopin') !== -1"), '猎聘 /zhaopin 路径应判为招聘页');
+  assert.ok(js.includes("path.indexOf('/job/') === 0 || path.indexOf('/a/') === 0"),
+    '猎聘详情页应排除');
+});
+
+test('猎聘：Popup 橙色主题与徽标文案', () => {
+  const html = read('src/popup/popup.html');
+  const js = read('src/popup/popup.js');
+  const css = read('src/popup/popup.css');
+  assert.ok(js.includes("{ platform: 'liepin', domain: 'liepin.com' }"), 'Popup 应识别 liepin.com');
+  assert.ok(js.includes("platform === 'liepin' ? '猎聘'"), '徽标应显示猎聘');
+  assert.ok(css.includes('body[data-platform="liepin"]'), '应有猎聘主题块');
+  assert.ok(css.includes('--primary: #ea580c'), '猎聘主色应为橙色 #ea580c');
+  assert.ok(html.includes('liepin.com/zhaopin/'), '默认页应有猎聘跳转链接');
+});
+
+test('猎聘：管理页第三个平台标签与橙色主题', () => {
+  const html = read('src/manage/manage.html');
+  const js = read('src/manage/manage.js');
+  const css = read('src/manage/manage.css');
+  assert.ok(html.includes('id="jkPlatformLiepin"'), '管理页应有猎聘平台按钮');
+  assert.ok(html.includes('data-platform="liepin"'), '猎聘按钮应有 data-platform');
+  assert.ok(js.includes("'jkPlatformBoss', 'jkPlatformZhaopin', 'jkPlatformLiepin'"), 'JS 应绑定猎聘按钮');
+  assert.ok(css.includes('body[data-platform="liepin"]'), '管理页应有猎聘橙色主题');
+  assert.ok(css.includes('--jk-primary: #ea580c'), '管理页猎聘主色应为橙色');
 });

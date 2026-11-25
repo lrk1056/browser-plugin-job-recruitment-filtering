@@ -1,6 +1,6 @@
 /* Popup 样式：卡片式分区、清晰层级、轻量交互反馈。
  * 主题色按平台自动切换：CSS 变量定义在 :root，
- * JS 在 body 上写 data-platform="boss|zhaopin" 触发对应覆盖。 */
+ * JS 在 body 上写 data-platform="boss|zhaopin|liepin|none" 触发对应覆盖。 */
 :root {
   /* BOSS 直聘：绿白色系（默认） */
   --primary: #16a34a;
@@ -33,6 +33,20 @@ body[data-platform="zhaopin"] {
   --focus-ring: rgba(37, 99, 235, 0.14);
   --success: #2563eb;
   --background: #f4f6fb;
+}
+
+/* 猎聘：橙白色系 */
+body[data-platform="liepin"] {
+  --primary: #ea580c;
+  --primary-dark: #c2410c;
+  --primary-soft: #fff7ed;
+  --primary-border: #fed7aa;
+  --primary-text: #c2410c;
+  --header-from: #ea580c;
+  --header-to: #f97316;
+  --focus-ring: rgba(234, 88, 12, 0.16);
+  --success: #ea580c;
+  --background: #fdf8f4;
 }
 
 * {
@@ -665,6 +679,11 @@ body {
 }
 
 .platform-badge[data-platform="zhaopin"] {
+  background: rgba(255, 255, 255, 0.2);
+  border-color: rgba(255, 255, 255, 0.5);
+}
+
+.platform-badge[data-platform="liepin"] {
   background: rgba(255, 255, 255, 0.2);
   border-color: rgba(255, 255, 255, 0.5);
 }

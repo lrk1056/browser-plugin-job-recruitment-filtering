@@ -51,7 +51,7 @@
       return storageApi.normalizePlatform(value);
     }
     var text = String(value == null ? '' : value).trim().toLowerCase();
-    return text === 'zhaopin' ? 'zhaopin' : 'boss';
+    return text === 'zhaopin' || text === 'liepin' ? text : 'boss';
   }
 
   /**
@@ -92,9 +92,9 @@
     }
     var badge = $('jkPlatformBadge');
     if (badge) {
-      badge.textContent = platform === 'zhaopin' ? '智联招聘' : 'BOSS直聘';
+      badge.textContent = platform === 'zhaopin' ? '智联招聘' : (platform === 'liepin' ? '猎聘' : 'BOSS直聘');
     }
-    ['jkPlatformBoss', 'jkPlatformZhaopin'].forEach(function (id) {
+    ['jkPlatformBoss', 'jkPlatformZhaopin', 'jkPlatformLiepin'].forEach(function (id) {
       var button = $(id);
       if (!button) {
         return;
@@ -777,7 +777,7 @@
    */
   function bindEvents() {
     // 平台分段切换：只换数据桶，内容 Tab 与筛选状态保持不变。
-    ['jkPlatformBoss', 'jkPlatformZhaopin'].forEach(function (id) {
+    ['jkPlatformBoss', 'jkPlatformZhaopin', 'jkPlatformLiepin'].forEach(function (id) {
       var button = $(id);
       if (button) {
         button.addEventListener('click', function () {

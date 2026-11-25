@@ -7,12 +7,14 @@
  *     version: 2,
  *     platforms: {
  *       boss:     { minSalaryK: 5, enabled: true },
- *       zhaopin:  { minSalaryK: 5, enabled: true }
+ *       zhaopin:  { minSalaryK: 5, enabled: true },
+ *       liepin:   { minSalaryK: 5, enabled: true }
  *     }
  *   },
  *   platforms: {
  *     boss:     { companies: [...], jobs: [...], keywords: [...] },
- *     zhaopin:  { companies: [...], jobs: [...], keywords: [...] }
+ *     zhaopin:  { companies: [...], jobs: [...], keywords: [...] },
+ *     liepin:   { companies: [...], jobs: [...], keywords: [...] }
  *   },
  *   lastPlatform: 'boss'
  * }
@@ -58,12 +60,12 @@
   }
   // platform.js 缺失时（老页面 / 旧测试 mock）内建最小降级，不影响功能。
   var DEFAULT_PLATFORM = platformApi ? platformApi.DEFAULT_PLATFORM : 'boss';
-  var SUPPORTED = platformApi ? platformApi.SUPPORTED : ['boss', 'zhaopin'];
+  var SUPPORTED = platformApi ? platformApi.SUPPORTED : ['boss', 'zhaopin', 'liepin'];
 
   /**
    * 规范化平台标识。
    * @param {*} value 原始值
-   * @returns {string} boss / zhaopin
+   * @returns {string} boss / zhaopin / liepin
    */
   function normalizePlatform(value) {
     if (platformApi && typeof platformApi.normalizePlatform === 'function') {
@@ -185,9 +187,14 @@
     var data = raw && typeof raw === 'object' ? raw : {};
     var isV2 = data.platforms && typeof data.platforms === 'object' && !Array.isArray(data.platforms);
 
-    var settingsMap = { boss: null, zhaopin: null };
-    var buckets = { boss: null, zhaopin: null };
+    // 按 SUPPORTED 动态生成平台桶，新增平台（如 liepin）只需登记到 SUPPORTED。
+    var settingsMap = {};
+    var buckets = {};
     var sourceSettings;
+    SUPPORTED.forEach(function (key) {
+      settingsMap[key] = null;
+      buckets[key] = null;
+    });
 
     if (isV2) {
       // v2 内部把按平台设置存在 platformSettings；兼容早期写入到 settings.platforms 的数据。
@@ -195,22 +202,21 @@
         ? data.platformSettings
         : (data.settings && data.settings.platforms && typeof data.settings.platforms === 'object'
           ? data.settings.platforms : {});
-      settingsMap.boss = normalizePlatformSettings(rawSettings.boss || data.settings);
-      settingsMap.zhaopin = normalizePlatformSettings(rawSettings.zhaopin || data.settings);
-      buckets.boss = normalizeBucket(data.platforms.boss, 'boss');
-      buckets.zhaopin = normalizeBucket(data.platforms.zhaopin, 'zhaopin');
+      SUPPORTED.forEach(function (key) {
+        settingsMap[key] = normalizePlatformSettings(rawSettings[key] || data.settings);
+        buckets[key] = normalizeBucket(data.platforms[key], key);
+      });
     } else {
-      // v1 迁移：老数据整体归 boss；zhaopin 从干净默认开始。
+      // v1 迁移：老数据整体归 boss；其余平台（zhaopin/liepin）从干净默认开始。
       sourceSettings = sanitizeSettings(data.settings);
-      settingsMap.boss = normalizePlatformSettings(sourceSettings);
-      settingsMap.zhaopin = normalizePlatformSettings(null);
-      buckets.boss = normalizeBucket({
-        companies: tagPlatform(data.companies, 'boss'),
-        jobs: tagPlatform(data.jobs, 'boss'),
-        keywords: data.keywords
-      }, 'boss');
-      // v1 的 companies/jobs 已带 platform:'boss'（tagPlatform 写入），normalizeBucket 保留。
-      buckets.zhaopin = normalizeBucket(null, 'zhaopin');
+      SUPPORTED.forEach(function (key) {
+        settingsMap[key] = normalizePlatformSettings(key === 'boss' ? sourceSettings : null);
+        buckets[key] = normalizeBucket(key === 'boss' ? {
+          companies: tagPlatform(data.companies, 'boss'),
+          jobs: tagPlatform(data.jobs, 'boss'),
+          keywords: data.keywords
+        } : null, key);
+      });
     }
 
     return {

@@ -194,7 +194,8 @@
    */
   var PLATFORM_MAIN_DOMAINS = [
     { platform: 'boss', domain: 'zhipin.com' },
-    { platform: 'zhaopin', domain: 'zhaopin.com' }
+    { platform: 'zhaopin', domain: 'zhaopin.com' },
+    { platform: 'liepin', domain: 'liepin.com' }
   ];
 
   /**
@@ -207,10 +208,10 @@
     if (storageApi && typeof storageApi.normalizePlatform === 'function') {
       // storage 的 normalizePlatform 会把脏值兜底为 boss，这里只认两平台原值。
       var text = String(value == null ? '' : value).trim().toLowerCase();
-      return text === 'boss' || text === 'zhaopin' ? text : '';
+      return text === 'boss' || text === 'zhaopin' || text === 'liepin' ? text : '';
     }
     var lower = String(value == null ? '' : value).trim().toLowerCase();
-    return lower === 'boss' || lower === 'zhaopin' ? lower : '';
+    return lower === 'boss' || lower === 'zhaopin' || lower === 'liepin' ? lower : '';
   }
 
   /**
@@ -265,14 +266,14 @@
     var badge = $('platformBadge');
     if (badge) {
       badge.textContent = known
-        ? (platform === 'zhaopin' ? '智联招聘' : 'BOSS直聘')
+        ? (platform === 'zhaopin' ? '智联招聘' : (platform === 'liepin' ? '猎聘' : 'BOSS直聘'))
         : '未识别平台';
       badge.setAttribute('data-platform', value);
     }
     var hint = $('headerHint');
     if (hint) {
       hint.textContent = known
-        ? '仅隐藏' + (platform === 'zhaopin' ? '智联' : 'BOSS') + '列表中的职位卡片，不干预网络请求'
+        ? '仅隐藏' + (platform === 'zhaopin' ? '智联' : (platform === 'liepin' ? '猎聘' : 'BOSS')) + '列表中的职位卡片，不干预网络请求'
         : '当前页面不在支持范围内';
     }
     // 默认页：隐藏平台相关的实操区，展示引导卡；已知平台时恢复。

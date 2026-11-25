@@ -1,6 +1,6 @@
 # BOSS直聘职位过滤助手（MV3 浏览器扩展）
 
-在 BOSS 直聘、智联招聘的职位列表页通过 **展示层 DOM 操作** 隐藏低薪职位、已拉黑公司/岗位。
+在 BOSS 直聘、智联招聘、猎聘的职位列表页通过 **展示层 DOM 操作** 隐藏低薪职位、已拉黑公司/岗位。
 纯前端 Chrome / Edge Manifest V3 扩展，无后端、无构建步骤。
 
 ## 支持平台
@@ -8,19 +8,20 @@
 | 平台 | 适配页面 | 说明 |
 | --- | --- | --- |
 | BOSS 直聘 | <https://www.zhipin.com/web/geek/jobs?ka=header-jobs> | 原有支持与行为完全保留 |
-| 智联招聘 | 推荐页 <https://www.zhaopin.com/jobs/?pageMode=recommend&jl=530&sl=25001%2C35000><br>SEO 城市页 <https://www.zhaopin.com/beijing/gaoxingnengjisuangongchengshi/> | 新增支持，沿用同一套过滤、黑名单与统计逻辑 |
+| 智联招聘 | 推荐页 <https://www.zhaopin.com/jobs/?pageMode=recommend&jl=530&sl=25001%2C35000><br>SEO 城市页 <https://www.zhaopin.com/beijing/gaoxingnengjisuangongchengshi/> | 沿用同一套过滤、黑名单与统计逻辑 |
+| 猎聘 | 搜索页 <https://www.liepin.com/zhaopin/><br>城市 SEO 页 <https://www.liepin.com/city-cd/zhaopin/> | 新增支持，数据独立分桶，橙色主题 |
 
-**两个平台的数据完全隔离**：各自拥有独立的公司黑名单、岗位黑名单、关键词黑名单、薪资门槛与总开关。悬浮按钮、Popup、管理页的交互流程一致，但都只显示/维护**当前平台**的数据；平台差异除了内容脚本的卡片与字段识别规则，还体现在存储层的按平台分桶。不联网、不调用任何平台的官方屏蔽接口。
+**三个平台的数据完全隔离**：各自拥有独立的公司黑名单、岗位黑名单、关键词黑名单、薪资门槛与总开关。悬浮按钮、Popup、管理页的交互流程一致，但都只显示/维护**当前平台**的数据；平台差异除了内容脚本的卡片与字段识别规则，还体现在存储层的按平台分桶。不联网、不调用任何平台的官方屏蔽接口。
 
 ### 平台数据隔离
 
 - **Popup**：在 BOSS 页面打开只显示 BOSS 的记录，在智联页面打开只显示智联的记录；头部有平台徽标。平台探测走当前活动标签页的**单一消息通道**：招聘页由 `content.js` 的 `BOSS_FILTER_STATS` 响应搭载 hostname；非招聘页由轻量信标脚本（注入两个主域的全部页面）应答 `BOSS_FILTER_PROBE` 回报当前 URL。Popup 按「URL 包含一级主域名 `zhipin.com` / `zhaopin.com`」判定，无需 `tabs` 权限、不读取 `tab.url`，也不依赖共享 storage 状态（避免离开平台页后残留旧平台）。
 - **管理页**：标题栏用「BOSS直聘 / 智联招聘」分段控件切换平台，原有 4 个内容 Tab（公司 / 关键词 / 岗位 / 备份）不变；切换平台只换数据，不换操作入口。
 - **跳转联动**：Popup 点「打开管理页」会带上 `?platform=boss|zhaopin&tab=company|job`，管理页自动落到对应平台标签；单独打开管理页则记住上次使用的平台。
-- **主题色区分**：Popup 与管理页的主题色随当前平台自动切换——BOSS 为**绿白色系**、智联为**蓝白色系**；头部渐变、主按钮、强调边框、浅色信息态与页面底色统一联动，加深平台区分。
-- **Popup 平台判定**：只要求 URL **包含一级主域名** `zhipin.com` / `zhaopin.com`（不要求严格边界匹配），因此在这两个站点的任意页面（含非招聘页）打开 Popup 都能正确识别平台与主题。
-- **屏蔽按钮显示条件**：悬浮的「屏蔽公司 / 屏蔽岗位」按钮只在**招聘列表页**且识别到职位卡片时出现——BOSS 路径以 `/web/geek/jobs` 或 `/web/geek/recommend` 开头；智联路径以 `/jobs` 开头，或至少两段路径（如 `/beijing/xxx/`），并显式排除 `/jobdetail/`、`/companydetail/` 详情页。非招聘页即使注入了信标也不会显示按钮或改动 DOM。
-- **默认页**：当当前标签页不属于任何受支持平台时，Popup 显示中性灰蓝的「插件已就绪」引导页（提示前往 BOSS / 智联职位列表页），不再错误地套用某一平台主题或展示其它平台的数据。
+- **主题色区分**：Popup 与管理页的主题色随当前平台自动切换——BOSS 为**绿白色系**、智联为**蓝白色系**、猎聘为**橙白色系**；头部渐变、主按钮、强调边框、浅色信息态与页面底色统一联动，加深平台区分。
+- **Popup 平台判定**：只要求 URL **包含一级主域名** `zhipin.com` / `zhaopin.com` / `liepin.com`（不要求严格边界匹配），因此在这三个站点的任意页面（含非招聘页）打开 Popup 都能正确识别平台与主题。
+- **屏蔽按钮显示条件**：悬浮的「屏蔽公司 / 屏蔽岗位」按钮只在**招聘列表页**且识别到职位卡片时出现——BOSS 路径以 `/web/geek/jobs` 或 `/web/geek/recommend` 开头；智联路径以 `/jobs` 开头，或至少两段路径（如 `/beijing/xxx/`），并显式排除 `/jobdetail/`、`/companydetail/` 详情页；猎聘路径包含 `/zhaopin`（如 `/zhaopin/`、`/city-cd/zhaopin/`），并显式排除 `/job/`、`/a/` 详情页。非招聘页即使注入了信标也不会显示按钮或改动 DOM。
+- **默认页**：当当前标签页不属于任何受支持平台时，Popup 显示中性灰蓝的「插件已就绪」引导页（提示前往 BOSS / 智联 / 猎聘职位列表页），不再错误地套用某一平台主题或展示其它平台的数据。
 - **老数据迁移**：升级后首次读取会把原有混合数据整体迁入 **BOSS 桶**（记录补 `platform:"boss"`），智联从空开始，历史数据不丢失。
 - **备份**：导出 JSON 格式保持 v1 不变；导入时按当前平台合并写入。
 
@@ -54,6 +55,7 @@
 - 插件依赖页面 DOM 结构识别卡片。BOSS 实测节点为：卡片 `div.job-card-wrap`（早期版本为 `.job-card-wrapper`，两者均兼容）、职位名称 `.job-name`、薪资 `.job-salary`、**公司名 `.boss-name`**、城市·区域 `.company-location`、技能标签 `ul.tag-list li`。若平台改版导致**公司名抓不到或抓成地点**，优先检查 `src/content/content.js` 里 `PLATFORM_ADAPTERS.boss.fieldSelectors.company`（`.boss-name` 必须排在宽泛的 `[class*="company"]` 之前）；地点异常则看 `fieldSelectors.location`。若卡片识别失效，再检查 `cardSelectors`。
 - **智联招聘推荐页是左右分栏**：职位卡片只在左侧 `div.job-list-panel` 内的 `div.job-card`；右侧 `div.job-detail-panel` 是职位详情，虽然同样含职位名与薪资文本，但**不是职位卡片**，插件已通过 `listScopeSelector` / `excludeScopeSelector` 把识别范围限定在列表容器内并硬排除详情面板，不会在详情区注入按钮或误隐藏。旧版 / 搜索页的 `joblist-box__item` 等结构仍作为兼容回退保留。若平台改版导致识别失效，只需调整 `src/content/content.js` 里 `PLATFORM_ADAPTERS.zhaopin` 的 `cardSelectors` 与作用域字段，BOSS 分支与过滤逻辑不受影响。
 - **智联招聘注入范围**：`content_scripts.matches` 为 `https://www.zhaopin.com/jobs*` 与 `https://www.zhaopin.com/*/*`，覆盖推荐页与 `/城市/关键词/` 形式的 SEO 城市搜索页（如 `/beijing/gaoxingnengjisuangongchengshi/`）；同时用 `exclude_matches` 排除 `/jobdetail/*`、`/companydetail/*` 与 `*/*.htm*` 详情类页面，避免在职位详情、公司详情等非列表页注入按钮。若某类页面仍未被识别，先在 `chrome://extensions` 确认该页 URL 是否落在上述匹配范围内，再调整 `PLATFORM_ADAPTERS.zhaopin` 的选择器。
+- **猎聘列表页选择器**：新版卡片在 `.left-list-box .job-list-item`（字段 `.job-title` / `.salary` / `.company-name` / `.area`），旧版 `ul.sojob-list > li`、`.sojob-item-main`、`.text-warning` 作为兼容回退。薪资必须优先取精确的 `.salary`（`.job-salary` 在猎聘命中的是侧栏「相似职位」）；详情页 `/job/<id>.shtml` 与 `/a/<id>.shtml` 不匹配注入。若改版导致识别失效，只需调整 `src/content/content.js` 中 `PLATFORM_ADAPTERS.liepin`。
 - **SEO 城市页的薪资常为「登录查看」**：这类服务端渲染页面常见薪资显示为 `-元` 或「查看薪资」，薪资解析不到时按 fail-open 策略保留该职位（只对其生效黑名单与关键词规则），不会因为薪资无法解析而误隐藏。
 - 所有配置与黑名单数据**只保存在本机 `chrome.storage.local`**，不上传、不外发、不产生任何网络回传。
 - **薪资字体解码只在本地进行**：BOSS 用私有区（PUA）字体字符加密薪资数字，插件仅在脚本取到字符串后做本地解码，用于薪资判断与界面展示；不联网、不修改页面原始 DOM 文本、不调用或触碰任何 BOSS 官方功能。
@@ -314,7 +316,7 @@ Popup 已修复「离开平台页残留旧平台」与「跨平台切换闪烁�
 
 ```
 boss-job-filter/
-├── manifest.json                 # MV3 清单（权限仅 storage；options_ui 指向管理页；content_scripts 按依赖顺序加载核心模块）
+├── manifest.json                 # MV3 清单（权限仅 storage；options_ui 指向管理页；content_scripts 覆盖三平台招聘页 + 全域信标）
 ├── assets/                       # README 功能截图（Popup、管理页四 Tab、列表页悬浮按钮）
 ├── icons/                        # 工具栏图标
 ├── src/
@@ -325,15 +327,15 @@ boss-job-filter/
 │   │   ├── blacklist.js          # 黑名单匹配 / 校验 / 合并去重 / 筛选 + 关键字匹配纯函数（UMD）
 │   │   └── storage.js            # chrome.storage 封装：按平台分桶（boss/zhaopin）+ v1 迁移 + 老 API 兼容（UMD）
 │   ├── content/
-│   │   ├── content.js            # 招聘页路径判定 + 卡片识别、过滤（黑名单→关键字→薪资）、悬浮按钮、MutationObserver
+│   │   ├── content.js            # 三平台适配表 + 招聘页路径判定 + 卡片识别、过滤、悬浮按钮、MutationObserver
 │   │   ├── platform-beacon.js    # 轻量信标：注入两平台全域页面，消息应答 BOSS_FILTER_PROBE 回报当前 URL（不写 storage、不操作 DOM）
 │   │   └── content.css           # 作用域化的悬浮按钮与隐藏样式
 │   ├── popup/
-│   │   ├── popup.html            # Popup 结构（含企业/岗位黑名单双 Tab、管理页入口；平台徽标 + 默认引导页）
+│   │   ├── popup.html            # Popup 结构（含企业/岗位黑名单双 Tab、管理页入口；平台徽标 + 三平台默认引导页）
 │   │   ├── popup.js              # Popup 交互（含双 Tab 切换、单一消息探测 + 序号守卫 + 幂等渲染 + tab 切换监听、按平台展示黑名单与主题、跳转带平台参数）
 │   │   └── popup.css             # Popup 样式（平台主题变量、默认引导页）
 │   └── manage/
-│       ├── manage.html           # 独立黑名单管理页（顶部平台分段 + 四 Tab：公司 / 关键字 / 岗位 / 备份）
+│       ├── manage.html           # 独立黑名单管理页（顶部三平台分段 + 四 Tab：公司 / 关键字 / 岗位 / 备份）
 │       ├── manage.js             # 管理页交互（按平台读写数据、URL 参数跳转、记住上次平台、每 Tab 自管状态）
 │       └── manage.css            # 管理页平台分段、Tab、关键字 chips、分页与大屏表格样式
 ├── tests/

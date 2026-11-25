@@ -145,6 +145,38 @@
       detailIdPattern: /\/jobdetail\/([^/?#\s]+)/i,
       queryIdPattern: /[?&](?:jobId|jobid|positionId)=([^&#\s]+)/i,
       containerSelectors: ['.job-list-panel', '.positionlist', '.j_joblist', '.joblist-box']
+    },
+    liepin: {
+      id: 'liepin',
+      // 新版搜索页职位卡片在 .left-list-box .job-list-item 内；
+      // 旧版结构为 ul.sojob-list > li / .sojob-item-main，作为兼容回退。
+      cardSelectors: [
+        '.left-list-box .job-list-item',
+        '.job-list-item',
+        'ul.sojob-list > li',
+        '.sojob-item-main',
+        '[class*="job-list-item"]'
+      ],
+      fieldSelectors: {
+        // 猎聘薪资精确 class="salary"（不是 job-salary，那命中的是相似职位侧栏）。
+        salary: ['.salary', '.text-warning', '.job-salary', '[class*="salary"]'],
+        title: ['.job-title', '.job-info h3 a', '.job-info h3', '[class*="job-title"]', 'h3'],
+        // .company-name 在新旧结构都存在；旧版为 .company-name a。
+        company: ['.company-name a', '.company-name', '.company-info', '[class*="company-name"]', '[class*="company"]'],
+        location: ['.area', '.job-info .area', '[class*="location"]', '[class*="area"]']
+      },
+      jobIdAttrs: [
+        'data-jobid',
+        'data-job-id',
+        'data-jobId',
+        'data-id'
+      ],
+      fallbackSeedSelector: 'a[href*="/job/"], a[href*="/a/"], [class*="salary"]',
+      detailLinkSelector: 'a[href*="/job/"], a[href*="/a/"], a[href*=".shtml"]',
+      // 猎聘详情链接：/job/<id>.shtml（企业直招）与 /a/<id>.shtml（猎头职位）
+      detailIdPattern: /\/(?:job|a)\/([^/?#\s]+?)(?:\.shtml)?(?:[?#]|$)/i,
+      queryIdPattern: /[?&](?:jobId|jobid|job_id)=([^&#\s]+)/i,
+      containerSelectors: ['.left-list-box', 'ul.sojob-list', '.job-list-box']
     }
   };
 
@@ -165,8 +197,9 @@
   /**
    * 按当前站点选择适配层，严格按主域名边界匹配：
    * - *.zhaopin.com（含 zhaopin.com 本身）→ 智联
+   * - *.liepin.com（含 liepin.com 本身）→ 猎聘
    * - *.zhipin.com（含 zhipin.com 本身）→ BOSS
-   * - 其它域名 / Node 无 location 的环境 → 默认 BOSS 分支（不误判为智联）。
+   * - 其它域名 / Node 无 location 的环境 → 默认 BOSS 分支（不误判为其它平台）。
    */
   function detectPlatform() {
     var host = '';
@@ -182,9 +215,13 @@
       var key = platformApi.platformFromUrl(host);
       return PLATFORM_ADAPTERS[platformApi.normalizePlatform(key)] || PLATFORM_ADAPTERS.boss;
     }
-    return isHostOfDomain(host, 'zhaopin.com')
-      ? PLATFORM_ADAPTERS.zhaopin
-      : PLATFORM_ADAPTERS.boss;
+    if (isHostOfDomain(host, 'zhaopin.com')) {
+      return PLATFORM_ADAPTERS.zhaopin;
+    }
+    if (isHostOfDomain(host, 'liepin.com')) {
+      return PLATFORM_ADAPTERS.liepin;
+    }
+    return PLATFORM_ADAPTERS.boss;
   }
 
   var platform = detectPlatform();
@@ -198,7 +235,8 @@
    * 是否是可显示「屏蔽公司 / 屏蔽岗位」悬浮按钮的招聘页面。
    * 规则（按平台）：
    * - BOSS：路径以 /web/geek/jobs 或 /web/geek/recommend 开头；
-   * - 智联：路径以 /jobs 开头，或路径段数 >= 2（如 /beijing/gaoxingnengjisuangongchengshi/）。
+   * - 智联：路径以 /jobs 开头，或路径段数 >= 2（如 /beijing/gaoxingnengjisuangongchengshi/）；
+   * - 猎聘：路径以 /zhaopin/ 开头，或城市页 /city-xxx/zhaopin/、常见搜索页 /xxx/zhaopin/。
    * 轻量 DOM / Node 测试环境可能没有 location.pathname：此时无法判定路径，
    * 保持 fail-open（由后续的卡片识别决定是否注入按钮），与 detectPlatform 的降级策略一致。
    * @returns {boolean} 是否为招聘页路径
@@ -217,6 +255,14 @@
     var path = pathname.toLowerCase().replace(/\/+$/, '');
     if (PLATFORM_ID === 'boss') {
       return path.indexOf('/web/geek/jobs') === 0 || path.indexOf('/web/geek/recommend') === 0;
+    }
+    if (PLATFORM_ID === 'liepin') {
+      // /zhaopin/xxx、/city-xxx/zhaopin/、/xxx/zhaopin/ 等招聘列表路径；
+      // 详情页 /job/<id>.shtml、/a/<id>.shtml 不算列表页。
+      if (path.indexOf('/job/') === 0 || path.indexOf('/a/') === 0) {
+        return false;
+      }
+      return path.indexOf('/zhaopin') !== -1;
     }
     // 智联详情/公司页不属于招聘列表页，显式排除（与 manifest exclude_matches 一致）。
     if (path.indexOf('/jobdetail/') === 0 || path.indexOf('/companydetail/') === 0) {
