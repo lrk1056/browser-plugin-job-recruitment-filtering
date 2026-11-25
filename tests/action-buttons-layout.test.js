@@ -115,7 +115,8 @@ test('图标+文字：图标为内联 SVG + currentColor，无外部请求且状
 test('方案 B：权限与过滤边界零越界', () => {
   const manifest = JSON.parse(read('manifest.json'));
   assert.deepEqual(manifest.permissions, ['storage'], '权限仍应仅 storage');
-  assert.ok(!manifest.background, '不得引入后台脚本');
+  assert.deepEqual(manifest.background, { service_worker: 'src/background/background.js' },
+    '仅允许夸克兼容 service worker');
   assert.ok(!manifest.host_permissions || manifest.host_permissions.length === 0, '不得申请 host_permissions');
 
   const js = read('src/content/content.js');

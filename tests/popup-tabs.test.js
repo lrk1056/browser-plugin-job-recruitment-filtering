@@ -630,6 +630,24 @@ test('运行时：无 chrome.tabs 时默认页按钮退化为 window.open，URL 
   }
 });
 
+test('运行时：tabs.create 返回 rejected Promise 时消费异常并退化为 window.open', async () => {
+  const env = setupPopup(sampleData());
+  await flush();
+  const tabsCreate = globalThis.chrome.tabs.create;
+  // 模拟 Chrome 在扩展弹窗/窗口状态异常时返回 Promise 拒绝的情况。
+  globalThis.chrome.tabs.create = function () {
+    return Promise.reject(new TypeError("Cannot read properties of undefined (reading 'id')"));
+  };
+  try {
+    env.click('openManageBtn');
+    await flush();
+    assert.equal(env.calls.windowOpen.length, 1, '拒绝后应退化为 window.open，而不是冒到扩展错误页');
+    assert.equal(env.calls.windowOpen[0].target, '_blank');
+  } finally {
+    globalThis.chrome.tabs.create = tabsCreate;
+  }
+});
+
 // ===== 5. 零越界（最高优先级）=====
 
 const REDLINE_FILES = [
@@ -681,10 +699,11 @@ test('零越界：核心红线文件能力完好，管理页四 Tab 结构与筛
   assert.ok(mgrJs.includes('filterBlacklist'), '管理页仍应调用 filterBlacklist');
 });
 
-test('零越界：manifest 权限严格 ["storage"]，无 background / host / optional tabs / 网络与卸载 API', () => {
+test('零越界：manifest 权限严格 ["storage"]，后台仅夸克兼容 worker / 无 host / optional tabs / 网络与卸载 API', () => {
   const m = JSON.parse(read('manifest.json'));
   assert.deepEqual(m.permissions, ['storage'], '权限必须精确为 ["storage"]');
-  assert.ok(!m.background, '不得有常驻后台脚本');
+  assert.deepEqual(m.background, { service_worker: 'src/background/background.js' },
+    '后台仅允许夸克兼容 service worker');
   assert.ok(!m.host_permissions || m.host_permissions.length === 0, '不得声明 host_permissions');
   assert.ok(!m.optional_permissions || !m.optional_permissions.includes('tabs'), '不得变相申请 tabs 权限');
   const allCode = [POPUP_JS, 'src/manage/manage.js', 'src/content/content.js']

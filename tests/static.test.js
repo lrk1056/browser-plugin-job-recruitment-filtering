@@ -22,7 +22,8 @@ test('manifest.json：MV3 结构、权限边界与脚本引用完整', () => {
   // 边界声明：不得申请网络拦截类权限，也不得有后台常驻脚本。
   ['webRequest', 'webRequestBlocking', 'declarativeNetRequest', 'proxy', 'tabs']
     .forEach((p) => assert.ok(!m.permissions.includes(p), `不应申请 ${p} 权限`));
-  assert.ok(!m.background, '不应存在 background 常驻脚本');
+  assert.deepEqual(m.background, { service_worker: 'src/background/background.js' },
+    '仅允许夸克兼容 service worker');
 
   assert.ok(m.content_scripts.length >= 1);
   const cs = m.content_scripts[0];

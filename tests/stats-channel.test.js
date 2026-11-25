@@ -142,6 +142,8 @@ function fixtureData() {
  *  - queryThrows / sendThrows: 让对应 API 抛同步异常
  *  - lastError: 非 undefined 时模拟 chrome.runtime.lastError
  *  - data: storage 返回的数据
+ *  - sourceTabId: 模拟夸克独立窗口 URL 上的 ?sourceTabId=，优先走 tabs.get
+ *  - getThrows / getRejects / getMissing: tabs.get 的异常/空结果分支
  */
 function setupEnv(opts = {}) {
   const state = {
@@ -154,9 +156,10 @@ function setupEnv(opts = {}) {
   const subscribeCbs = [];
   const blobs = new Map();
   const calls = {
-    queryArgs: [], tabMessages: [], runtimeMessages: [], tabsCreate: [],
+    queryArgs: [], tabGets: [], tabMessages: [], runtimeMessages: [], tabsCreate: [],
     lastErrorReads: 0, writes: [], removes: [], clears: [], imports: [], downloads: []
   };
+  globalThis.location = { search: opts.sourceTabId ? '?sourceTabId=' + opts.sourceTabId : '' };
 
   function el(id) {
     if (!els.has(id)) els.set(id, new El('div', id));
@@ -215,11 +218,19 @@ function setupEnv(opts = {}) {
       query(queryInfo, cb) {
         calls.queryArgs.push(clone(queryInfo));
         if (opts.queryThrows) throw new Error('query boom');
+        if (opts.queryRejects) return Promise.reject(new Error('query rejected'));
         cb(state.tabs);
+      },
+      get(tabId, cb) {
+        calls.tabGets.push(tabId);
+        if (opts.getThrows) throw new Error('get boom');
+        if (opts.getRejects) return Promise.reject(new Error('get rejected'));
+        cb(opts.getMissing ? undefined : { id: tabId });
       },
       sendMessage(tabId, message, cb) {
         calls.tabMessages.push({ tabId, message: clone(message), hasCallback: typeof cb === 'function' });
         if (opts.sendThrows) throw new Error('send boom');
+        if (opts.sendRejects) return Promise.reject(new Error('send rejected'));
         if (typeof cb === 'function') cb(state.response);
       }
     };
@@ -271,13 +282,18 @@ test('A1 静态：loadStats/notifyContent 均走 tabs.query+tabs.sendMessage，�
   assert.ok(!js.includes('chrome.runtime.sendMessage'),
     'popup.js 真实代码不得再用 chrome.runtime.sendMessage（发不到 content script）');
 
-  // 查询统一收敛到 queryActiveTab 安全包装；两个业务函数只负责发消息。
+  // 查询统一收敛到 queryActiveTab 安全包装；夸克来源 tab 优先走 tabs.get，
+  // 普通 Chrome / 来源 tab 失效时仍回到当前窗口活动 tab。
   const helper = extractFunction(js, 'queryActiveTab');
+  const activeHelper = extractFunction(js, 'queryActiveTabFromWindow');
   assert.ok(helper, '应存在 queryActiveTab 安全包装');
-  assert.ok(helper.includes('chrome.tabs.query'), '包装必须调用 chrome.tabs.query');
-  assert.ok(helper.includes('{ active: true, currentWindow: true }'), '包装必须只查当前窗口活动 tab');
-  assert.ok(helper.includes('Array.isArray(tabs)'), '包装必须归一化空/非法 tabs');
-  assert.ok(helper.includes('chrome.runtime.lastError'), '包装必须消费 chrome.runtime.lastError');
+  assert.ok(activeHelper, '应存在 queryActiveTabFromWindow 安全查询');
+  assert.ok(helper.includes('queryActiveTabFromWindow('), '包装必须回退到活动 tab 查询');
+  assert.ok(helper.includes('chrome.tabs.get'), '夸克来源 tab 必须优先走 chrome.tabs.get');
+  assert.ok(activeHelper.includes('chrome.tabs.query'), '活动 tab 查询必须调用 chrome.tabs.query');
+  assert.ok(activeHelper.includes('{ active: true, currentWindow: true }'), '活动 tab 查询必须只查当前窗口活动 tab');
+  assert.ok(activeHelper.includes('Array.isArray(tabs)'), '活动 tab 查询必须归一化空/非法 tabs');
+  assert.ok(activeHelper.includes('chrome.runtime.lastError'), '活动 tab 查询必须消费 chrome.runtime.lastError');
 
   const cases = [
     ['loadStats', 'BOSS_FILTER_STATS'],
@@ -312,6 +328,25 @@ test('A2 运行时：tabs.query 参数精确，tabs.sendMessage 第一参为 tab
   assert.deepEqual(env.calls.runtimeMessages, [], '统计请求绝不能走 chrome.runtime.sendMessage');
 });
 
+test('A2b 夸克独立窗口：sourceTabId 优先走 tabs.get，统计与提示都回到来源 tab', async () => {
+  const env = setupEnv({ response: GOOD_RESPONSE, sourceTabId: 4321, tabs: [{ id: 101 }] });
+  await flush();
+  assert.deepEqual(env.calls.tabGets, [4321], '应优先读取 URL 带入的来源 tab');
+  assert.deepEqual(env.calls.queryArgs, [], '来源 tab 可读时不应再查窗口活动 tab');
+  assert.equal(env.statsSent()[0].tabId, 4321, '统计消息必须发给来源 tab');
+  assert.equal(env.el('scanStats').textContent, '本次已扫描 12 / 隐藏 9');
+});
+
+test('A2c 夸克独立窗口：来源 tab 被关闭 / tabs.get 拒绝时回退活动 tab，不抛未处理拒绝', async () => {
+  for (const opts of [{ getMissing: true }, { getRejects: true }]) {
+    const env = setupEnv({ response: GOOD_RESPONSE, sourceTabId: 4321, tabs: [{ id: 101 }], ...opts });
+    await flush();
+    assert.deepEqual(env.calls.queryArgs[0], { active: true, currentWindow: true },
+      '来源 tab 不可用时应回退当前窗口活动 tab');
+    assert.equal(env.statsSent()[0].tabId, 101, '回退后统计消息应发给活动 tab');
+  }
+});
+
 test('A3 权限边界：tab 的 url/title/favIconUrl 读即抛错，loadStats 仍能完成（证明无需 tabs 权限）', async () => {
   const tab = { id: 777 };
   ['url', 'title', 'favIconUrl'].forEach((field) => {
@@ -330,10 +365,12 @@ test('A3 权限边界：tab 的 url/title/favIconUrl 读即抛错，loadStats �
   assert.equal(env.el('keywordHitStats').textContent, '关键词命中 1 条');
 });
 
-test('A4 manifest：permissions 严格 ["storage"]，无 tabs/background/host/网络与卸载 API', () => {
+test('A4 manifest：permissions 严格 ["storage"]，后台仅夸克兼容 worker / 无 tabs/host/网络与卸载 API', () => {
   const manifest = JSON.parse(read('manifest.json'));
   assert.deepEqual(manifest.permissions, ['storage'], '权限必须严格只有 storage');
-  ['background', 'host_permissions', 'optional_permissions', 'optional_host_permissions']
+  assert.deepEqual(manifest.background, { service_worker: 'src/background/background.js' },
+    '后台仅允许夸克兼容 service worker');
+  ['host_permissions', 'optional_permissions', 'optional_host_permissions']
     .forEach((k) => assert.ok(!(k in manifest), `manifest 不得含 ${k}`));
   const raw = read('manifest.json');
   ['"tabs"', '<all_urls>', 'webRequest', 'scripting', 'downloads', 'management']
@@ -380,7 +417,9 @@ test('B3 全部兜底分支文案逐字正确，且 keywordHitStats 归零不残
     [{ response: GOOD_RESPONSE, tabs: forbiddenTab }, '本次已扫描 0 / 隐藏 0（请在职位列表页打开）', 'tab.id 为 null'],
     [{ response: GOOD_RESPONSE, noTabsApi: true }, '本次统计暂不可用（当前环境不支持消息通道）', '无 tabs API'],
     [{ response: GOOD_RESPONSE, sendThrows: true }, '本次统计暂不可用（请在职位列表页打开 Popup）', 'sendMessage 抛异常'],
-    [{ response: GOOD_RESPONSE, queryThrows: true }, '本次统计暂不可用（请在职位列表页打开 Popup）', 'query 抛异常']
+    [{ response: GOOD_RESPONSE, queryThrows: true }, '本次统计暂不可用（请在职位列表页打开 Popup）', 'query 抛异常'],
+    [{ response: GOOD_RESPONSE, queryRejects: true }, '本次统计暂不可用（请在职位列表页打开 Popup）', 'query Promise 拒绝'],
+    [{ response: GOOD_RESPONSE, sendRejects: true }, '本次统计暂不可用（请在职位列表页打开 Popup）', 'sendMessage Promise 拒绝']
   ];
   for (const [opts, expected, name] of cases) {
     const env = setupEnv(opts);

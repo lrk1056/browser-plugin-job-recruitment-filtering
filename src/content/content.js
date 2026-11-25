@@ -224,9 +224,11 @@
     return PLATFORM_ADAPTERS.boss;
   }
 
-  var platform = detectPlatform();
-  /** 稳定平台标识（boss / zhaopin），供 storage 分桶与消息通道使用。 */
-  var PLATFORM_ID = platform.id;
+  // 平台对象是后续所有选择器与消息通道的基础；极端降级环境下也回退到 BOSS 适配层，
+  // 避免 platform 为空时读取 .id / .cardSelectors 抛错并显示在扩展错误页。
+  var platform = detectPlatform() || PLATFORM_ADAPTERS.boss;
+  /** 稳定平台标识（boss / zhaopin / liepin），供 storage 分桶与消息通道使用。 */
+  var PLATFORM_ID = (platform && platform.id) || 'boss';
   var CARD_SELECTORS = platform.cardSelectors;
   var FIELD_SELECTORS = platform.fieldSelectors;
   var JOBID_ATTRS = platform.jobIdAttrs;

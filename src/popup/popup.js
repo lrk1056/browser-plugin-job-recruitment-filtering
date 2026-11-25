@@ -43,6 +43,20 @@
    * 所有存储读写都携带该值，保证 BOSS / 智联数据互不混显。
    */
   var currentPlatform = (storageApi && storageApi.DEFAULT_PLATFORM) || 'boss';
+  /**
+   * 夸克兼容：独立 popup 窗口由后台打开时通过 `?sourceTabId=` 带入工具栏点击时的来源标签页。
+   * 普通 Chrome Popup 没有该参数，仍按当前活动标签页探测。
+   */
+  var sourceTabId = (function () {
+    try {
+      var search = typeof location !== 'undefined' && location.search ? location.search : '';
+      var match = /[?&]sourceTabId=(\d+)/.exec(search);
+      var id = match ? Number(match[1]) : NaN;
+      return Number.isInteger(id) && id > 0 ? id : null;
+    } catch (err) {
+      return null;
+    }
+  })();
 
   if (!storageApi || !blacklistApi) {
     document.addEventListener('DOMContentLoaded', function () {
@@ -158,32 +172,115 @@
   }
 
   /**
-   * 安全查询当前标签页：无论 API 缺失、回调返回空值还是回调内抛错，
-   * 都归一化为空数组交给调用方，避免任何形式的 undefined.id 逃逸到扩展错误页。
-   * @param {function(Array): void} callback 接收标签数组的回调
+   * 兼容不同 Chrome 版本：部分 tabs API 在回调模式下仍可能返回 Promise。
+   * 统一消费拒绝，避免异常逃逸到 chrome://extensions 的错误列表。
+   * @param {*} result API 返回值
+   * @param {function(Error): void} [onReject] 拒绝回调
    */
-  function queryActiveTab(callback, onError) {
+  function consumePromise(result, onReject) {
+    if (result && typeof result.catch === 'function') {
+      result.catch(function (err) {
+        if (typeof onReject === 'function') {
+          onReject(err);
+        }
+      });
+    }
+  }
+
+  /**
+   * 查询当前窗口的活动标签页。所有异常与 Promise 拒绝都归一化为空数组。
+   * @param {function(Array): void} callback 接收标签数组的回调
+   * @param {function(Error): void} [onError] 通道异常回调
+   */
+  function queryActiveTabFromWindow(callback, onError) {
     if (typeof chrome === 'undefined' || !chrome.tabs || typeof chrome.tabs.query !== 'function') {
       callback([]);
       return;
     }
+    var finished = false;
+    function finish(tabs, err) {
+      if (finished) {
+        return;
+      }
+      finished = true;
+      // 先让调用方按「无标签页」兜底，再由 onError 覆盖成「通道不可用」文案，
+      // 与既有异常分支的最终提示保持一致。
+      try {
+        callback(Array.isArray(tabs) ? tabs : []);
+      } catch (callbackErr) {
+        if (!err) {
+          err = callbackErr;
+        }
+      }
+      if (err && typeof onError === 'function') {
+        onError(err);
+      }
+    }
     try {
-      chrome.tabs.query({ active: true, currentWindow: true }, function (tabs) {
+      var maybePromise = chrome.tabs.query({ active: true, currentWindow: true }, function (tabs) {
         try {
           void (chrome.runtime && chrome.runtime.lastError); // 消费 lastError，避免控制台告警
-          callback(Array.isArray(tabs) ? tabs : []);
+          finish(tabs);
         } catch (err) {
           // 回调内任何异常都在此截断，不允许逃逸到扩展错误页
+          finish([], err);
+        }
+      });
+      consumePromise(maybePromise, function (err) {
+        finish([], err);
+      });
+    } catch (err) {
+      finish([], err);
+    }
+  }
+
+  /**
+   * 安全查询当前标签页：优先使用夸克兼容窗口带入的来源 tab，
+   * 来源 tab 被关闭或读取失败时退回当前窗口活动 tab。
+   * @param {function(Array): void} callback 接收标签数组的回调
+   * @param {function(Error): void} [onError] 通道异常回调
+   */
+  function queryActiveTab(callback, onError) {
+    var canGetTab = typeof chrome !== 'undefined' && chrome.tabs &&
+      typeof chrome.tabs.get === 'function';
+    if (sourceTabId == null || !canGetTab) {
+      queryActiveTabFromWindow(callback, onError);
+      return;
+    }
+    var settled = false;
+    function fallback() {
+      if (settled) {
+        return;
+      }
+      settled = true;
+      queryActiveTabFromWindow(callback, onError);
+    }
+    try {
+      var pending = chrome.tabs.get(sourceTabId, function (tab) {
+        try {
+          void (chrome.runtime && chrome.runtime.lastError); // 消费 lastError，避免控制台告警
+        } catch (err) {
+          // 忽略 lastError 读取异常
+        }
+        if (settled) {
+          return;
+        }
+        settled = true;
+        if (!tab || tab.id == null) {
+          queryActiveTabFromWindow(callback, onError);
+          return;
+        }
+        try {
+          callback([tab]);
+        } catch (callbackErr) {
           if (typeof onError === 'function') {
-            onError(err);
+            onError(callbackErr);
           }
         }
       });
+      consumePromise(pending, fallback);
     } catch (err) {
-      callback([]);
-      if (typeof onError === 'function') {
-        onError(err);
-      }
+      fallback();
     }
   }
 
@@ -335,12 +432,15 @@
         return;
       }
       try {
-        chrome.tabs.sendMessage(tab.id, { type: 'BOSS_FILTER_REFRESH' }, function () {
+        var pending = chrome.tabs.sendMessage(tab.id, { type: 'BOSS_FILTER_REFRESH' }, function () {
           try {
             void (chrome.runtime && chrome.runtime.lastError); // 无接收方时消费告警
           } catch (err) {
             // 忽略 lastError 读取异常
           }
+        });
+        consumePromise(pending, function () {
+          // Chrome 在标签页已关闭等场景可能以 Promise 拒绝；静默忽略。
         });
       } catch (err) {
         // 无接收方或环境不支持属于正常情况，静默忽略
@@ -365,7 +465,7 @@
       return;
     }
     try {
-      chrome.tabs.sendMessage(tabId, { type: 'BOSS_FILTER_PROBE' }, function (probe) {
+      var pending = chrome.tabs.sendMessage(tabId, { type: 'BOSS_FILTER_PROBE' }, function (probe) {
         try {
           void (chrome.runtime && chrome.runtime.lastError);
           if (seq !== detectSeq) {
@@ -381,6 +481,9 @@
         } catch (err) {
           applyDetectedPlatform('', '');
         }
+      });
+      consumePromise(pending, function () {
+        applyDetectedPlatform('', '');
       });
     } catch (err) {
       applyDetectedPlatform('', '');
@@ -435,7 +538,7 @@
       // 也避免信标(storage)与统计(message)两条异步路径相互竞态造成闪烁。
       var seq = ++detectSeq;
       try {
-        chrome.tabs.sendMessage(tab.id, { type: 'BOSS_FILTER_STATS' }, function (response) {
+        var pending = chrome.tabs.sendMessage(tab.id, { type: 'BOSS_FILTER_STATS' }, function (response) {
           try {
             void (chrome.runtime && chrome.runtime.lastError);
             if (seq !== detectSeq) {
@@ -459,6 +562,10 @@
             showNoStats();
             probePlatform(tab.id, seq);
           }
+        });
+        consumePromise(pending, function () {
+          showUnavailable();
+          probePlatform(tab.id, seq);
         });
       } catch (err) {
         showUnavailable();
@@ -610,6 +717,26 @@
   }
 
   /**
+   * 在新标签页打开 URL；兼容 tabs.create 返回 Promise 或直接抛错的浏览器版本。
+   * 失败时消费 Promise 拒绝并退化为 window.open，避免未处理拒绝出现在扩展错误页。
+   * @param {string} url 目标地址
+   */
+  function openUrlInNewTab(url) {
+    if (typeof chrome !== 'undefined' && chrome.tabs && chrome.tabs.create) {
+      try {
+        var created = chrome.tabs.create({ url: url });
+        consumePromise(created, function () {
+          window.open(url, '_blank');
+        });
+        return;
+      } catch (err) {
+        // 退化为新窗口打开
+      }
+    }
+    window.open(url, '_blank');
+  }
+
+  /**
    * 在新标签页打开独立黑名单管理页。
    * 不申请 tabs 权限：创建标签页本身无需 tabs 权限；若环境不支持则退化为 window.open。
    * @param {string} [tabOverride] 指定落在哪个子 Tab；缺省沿用 Popup 当前 Tab
@@ -626,15 +753,7 @@
     var activeTab = forcedTab || getActiveTabKey();
     url += '?module=platform&platform=' + encodeURIComponent(currentPlatform) +
       '&tab=' + encodeURIComponent(activeTab);
-    if (typeof chrome !== 'undefined' && chrome.tabs && chrome.tabs.create) {
-      try {
-        chrome.tabs.create({ url: url });
-        return;
-      } catch (err) {
-        // 退化为新窗口打开
-      }
-    }
-    window.open(url, '_blank');
+    openUrlInNewTab(url);
   }
 
   /**
@@ -647,15 +766,7 @@
       url = chrome.runtime.getURL('src/manage/manage.html');
     }
     url += '?module=platform';
-    if (typeof chrome !== 'undefined' && chrome.tabs && chrome.tabs.create) {
-      try {
-        chrome.tabs.create({ url: url });
-        return;
-      } catch (err) {
-        // 退化为新窗口打开
-      }
-    }
-    window.open(url, '_blank');
+    openUrlInNewTab(url);
   }
 
   /**
