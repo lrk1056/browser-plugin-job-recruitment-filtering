@@ -2,22 +2,22 @@
  * 主题色按平台自动切换：CSS 变量定义在 :root，
  * JS 在 body 上写 data-platform="boss|zhaopin|liepin|none" 触发对应覆盖。 */
 :root {
-  /* BOSS 直聘：绿白色系（默认） */
-  --primary: #16a34a;
-  --primary-dark: #15803d;
-  --primary-soft: #dcfce7;
-  --primary-border: #86efac;
-  --primary-text: #15803d;
-  --header-from: #15803d;
-  --header-to: #22c55e;
-  --focus-ring: rgba(22, 163, 74, 0.16);
-  --success: #16a34a;
+  /* BOSS 直聘：青白色系（默认，主色 #00bebd） */
+  --primary: #00bebd;
+  --primary-dark: #009e9d;
+  --primary-soft: #e0f7f6;
+  --primary-border: #7bdad9;
+  --primary-text: #008f8e;
+  --header-from: #009e9d;
+  --header-to: #22d3d1;
+  --focus-ring: rgba(0, 190, 189, 0.16);
+  --success: #00bebd;
   --danger: #dc2626;
   --text: #1f2937;
   --text-muted: #6b7280;
   --border: #e5e7eb;
   --surface: #ffffff;
-  --background: #f4f8f5;
+  --background: #f2fbfa;
   --radius: 12px;
 }
 

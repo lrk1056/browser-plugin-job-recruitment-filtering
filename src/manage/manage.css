@@ -2,23 +2,23 @@
  * 主题色按平台自动切换：CSS 变量定义在 :root，
  * JS 在 body 上写 data-platform="boss|zhaopin|liepin|none" 触发对应覆盖。 */
 :root {
-  /* BOSS 直聘：绿白色系（默认） */
-  --jk-primary: #16a34a;
-  --jk-primary-dark: #15803d;
-  --jk-primary-soft: #dcfce7;
-  --jk-primary-border: #86efac;
-  --jk-primary-text: #15803d;
-  --jk-header-from: #15803d;
-  --jk-header-to: #22c55e;
-  --jk-focus-ring: rgba(22, 163, 74, 0.16);
-  --jk-tag-bg: #dcfce7;
-  --jk-tag-text: #15803d;
+  /* BOSS 直聘：青白色系（默认，主色 #00bebd） */
+  --jk-primary: #00bebd;
+  --jk-primary-dark: #009e9d;
+  --jk-primary-soft: #e0f7f6;
+  --jk-primary-border: #7bdad9;
+  --jk-primary-text: #008f8e;
+  --jk-header-from: #009e9d;
+  --jk-header-to: #22d3d1;
+  --jk-focus-ring: rgba(0, 190, 189, 0.16);
+  --jk-tag-bg: #e0f7f6;
+  --jk-tag-text: #008f8e;
   --jk-danger: #dc2626;
   --jk-text: #1f2937;
   --jk-muted: #6b7280;
   --jk-border: #e5e7eb;
   --jk-surface: #ffffff;
-  --jk-background: #f4f8f5;
+  --jk-background: #f2fbfa;
   --jk-radius: 12px;
 }
 
@@ -725,7 +725,7 @@ body {
   border-radius: 50%;
   flex: 0 0 auto;
 }
-.jk-dot-boss { background: #16a34a; }
+.jk-dot-boss { background: #00bebd; }
 .jk-dot-zhaopin { background: #2563eb; }
 .jk-dot-liepin { background: #ea580c; }
 
@@ -890,7 +890,7 @@ body[data-module="backup"] .jk-tabs { display: none; }
 .jk-backup-progress .p-row { display: flex; align-items: center; gap: 10px; padding: 4px 0; font-size: 12px; }
 .jk-backup-progress .p-name { width: 90px; font-weight: 600; }
 .jk-backup-progress .p-state { color: var(--jk-muted); }
-.jk-backup-progress .p-state.done { color: #15803d; }
+.jk-backup-progress .p-state.done { color: var(--jk-primary-text); }
 .jk-backup-progress .p-state.err { color: #b91c1c; }
 
 .jk-backup-result { margin-top: 12px; }

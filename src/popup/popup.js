@@ -259,7 +259,7 @@
     }
     lastRenderedKey = key;
 
-    // 在 body 上写平台标识，驱动 CSS 主题变量自动切换（BOSS 绿 / 智联蓝 / 默认灰）。
+    // 在 body 上写平台标识，驱动 CSS 主题变量自动切换（BOSS 青 / 智联蓝 / 默认灰）。
     if (document.body && typeof document.body.setAttribute === 'function') {
       document.body.setAttribute('data-platform', value);
     }

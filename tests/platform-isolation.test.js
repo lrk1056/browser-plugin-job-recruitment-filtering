@@ -152,13 +152,13 @@ test('管理页：平台分段、URL 参数跳转与记住上次平台', () => {
   assert.ok(js.includes('storageApi.getAllData(currentPlatform)'), '管理页按平台读数据');
 });
 
-// ===== 主题色：按平台自动切换（BOSS 绿 / 智联 蓝） =====
+// ===== 主题色：按平台自动切换（BOSS 青 / 智联 蓝） =====
 
 for (const [label, cssPath, jsPath, prefix] of [
   ['Popup', 'src/popup/popup.css', 'src/popup/popup.js', '--'],
   ['管理页', 'src/manage/manage.css', 'src/manage/manage.js', '--jk-']
 ]) {
-  test(`${label}：主题色按 data-platform 切换，BOSS 绿 / 智联 蓝`, () => {
+  test(`${label}：主题色按 data-platform 切换，BOSS 青 / 智联 蓝`, () => {
     const css = read(cssPath);
     const js = read(jsPath);
 
@@ -173,8 +173,8 @@ for (const [label, cssPath, jsPath, prefix] of [
         `${jsPath} 应在平台上变更时更新 body 的 data-platform`);
     }
 
-    // 默认 :root 为绿色系（BOSS），zhaopin 覆盖为蓝色系
-    assert.ok(css.includes(`${prefix}primary: #16a34a`), `${cssPath} 默认主色应为 BOSS 绿`);
+    // 默认 :root 为青色系（BOSS，主色 #00bebd），zhaopin 覆盖为蓝色系
+    assert.ok(css.includes(`${prefix}primary: #00bebd`), `${cssPath} 默认主色应为 BOSS 青 #00bebd`);
     assert.ok(css.includes(`body[data-platform="zhaopin"]`), `${cssPath} 应有智联主题覆盖块`);
     assert.ok(css.includes(`${prefix}primary: #2563eb`), `${cssPath} 智联主色应为蓝色`);
 
@@ -242,10 +242,10 @@ function stripCommentsForIsolation(code) {
     .replace(/(^|[^:])\/\/[^\n]*/gm, '$1');
 }
 
-test('Popup：绿色系元素全部走主题变量，智联主题不留 BOSS 绿', () => {
+test('Popup：青色系元素全部走主题变量，智联主题不留 BOSS 青', () => {
   const css = read('src/popup/popup.css');
 
-  // 开关选中态与「已开启」徽标必须跟随主题，不能写死 BOSS 绿
+  // 开关选中态与「已开启」徽标必须跟随主题，不能写死 BOSS 青
   assert.ok(css.includes('background: var(--success)'),
     '开关选中态应使用 --success 主题变量');
   assert.ok(/body\[data-platform="zhaopin"\][\s\S]*?--success:\s*#2563eb/.test(css),
@@ -253,7 +253,7 @@ test('Popup：绿色系元素全部走主题变量，智联主题不留 BOSS 绿
   assert.ok(/body\[data-platform="none"\][\s\S]*?--success:\s*#64748b/.test(css),
     '默认页主题应覆盖 --success 为中性色');
   assert.ok(css.includes('.badge-green {\n  background: var(--primary-soft);\n  color: var(--primary-text);\n}'),
-    '「已开启」徽标应使用主题变量而非写死绿色');
+    '「已开启」徽标应使用主题变量而非写死青色');
 });
 
 test('Popup 默认页跳转链接必须落在 content_scripts 注入范围内', () => {
@@ -595,8 +595,9 @@ test('图标：PNG 更紧凑、SVG 源可用、UI emoji 已改为内联 SVG', ()
 
   const svg = read('icons/icon.svg');
   assert.ok(/<svg[\s>]/.test(svg) && svg.includes('viewBox="0 0 128 128"'), 'SVG 应为矢量 viewBox');
-  assert.ok(svg.includes('#16a34a') && svg.includes('#2563eb') && svg.includes('#ea580c'),
-    'SVG 应保留三平台色');
+  assert.ok(svg.includes('#00bebd') && svg.includes('#2563eb') && svg.includes('#ea580c'),
+    'SVG 应保留三平台色（BOSS 青 #00bebd）');
+
 
   const popup = read('src/popup/popup.html');
   const manage = read('src/manage/manage.html');
