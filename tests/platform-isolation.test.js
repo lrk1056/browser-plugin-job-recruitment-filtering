@@ -437,12 +437,12 @@ test('管理页：一级模块导航与二级黑名单子项层级', () => {
   assert.ok(html.indexOf('id="jkModulePlatform"') < html.indexOf('id="jkModuleBackup"'),
     '平台管理应在备份与恢复之前');
 
-  // 二级：三个黑名单作为平台模块下子项
-  assert.ok(html.includes('id="jkPlatformSubnav"'), '应有平台模块下的子导航');
+  // 二级：三个黑名单作为平台模块下子项，复用原有 jk-tabs（唯一一套导航）
+  assert.ok(html.includes('id="jkPlatformSubnav"'), '应有平台模块布局');
   ['company', 'keyword', 'job'].forEach((tab) => {
-    assert.ok(html.includes('data-subtab="' + tab + '"'), `子导航应含 ${tab}`);
+    assert.ok(html.includes('data-tab="' + tab + '"'), `Tab 应含 ${tab}`);
   });
-  assert.ok(!html.includes('data-subtab="backup"'), '备份不是平台子项，不应出现在二级导航');
+  assert.ok(!html.includes('data-subtab='), '不应再有重复的第二排子项按钮');
 
   assert.ok(js.includes('function switchModule('), 'JS 应支持一级模块切换');
   assert.ok(js.includes("body.setAttribute('data-module', currentModule)"), '应同步 body[data-module]');
@@ -474,8 +474,8 @@ test('平台管理页方案 B：左侧平台列表选择平台，右侧为黑名
   // 平台列表位于平台管理模块内的左侧
   assert.ok(html.includes('class="jk-platform-layout"'), '应有平台管理左右布局');
   assert.ok(html.includes('class="jk-platform-list"'), '应有左侧平台列表');
-  assert.ok(html.indexOf('jk-platform-list') < html.indexOf('class="jk-subnav"'),
-    '平台列表应在黑名单子导航之前（左侧）');
+  assert.ok(html.indexOf('jk-platform-list') < html.indexOf('class="jk-tabs"'),
+    '平台列表应在黑名单 Tab 之前（左侧）');
   ['boss', 'zhaopin', 'liepin'].forEach((key) => {
     assert.ok(html.includes('id="jkPlatform' + key.charAt(0).toUpperCase() + key.slice(1) + '"'),
       `左侧平台列表应含 ${key} 按钮`);
@@ -485,4 +485,23 @@ test('平台管理页方案 B：左侧平台列表选择平台，右侧为黑名
   assert.ok(js.includes("switchPlatform(button.getAttribute('data-platform'))"),
     '左侧平台按钮应绑定平台切换');
   assert.ok(css.includes('grid-template-columns: 210px 1fr'), '应为左侧列表 + 右侧内容两列布局');
+  // 平台条数应为真实数据占位，由 JS 填充，不写死假值
+  ['Boss', 'Zhaopin', 'Liepin'].forEach((k) => {
+    assert.ok(html.includes('id="jkCount' + k + '"'), `应含 ${k} 真实条数占位`);
+  });
+  assert.ok(!/公司 \d+ · 岗位 \d+/.test(html), '不应写死平台条数');
+  assert.ok(js.includes('function renderPlatformCounts('), '应读取真实条数渲染');
+});
+
+test('平台管理页只有一套黑名单导航，无重复子项按钮', () => {
+  const html = read('src/manage/manage.html');
+  const css = read('src/manage/manage.css');
+  // 唯一导航为原有 jk-tabs；不再有第二排 data-subtab 子项按钮
+  assert.ok(!html.includes('data-subtab='), '不应存在重复的子项按钮');
+  assert.equal((html.match(/class="jk-tabs"/g) || []).length, 1, '黑名单 Tab 栏应只有一处');
+  // 备份与恢复已提升为一级模块，Tab 栏里的旧入口视觉隐藏（DOM 保留兼容路由）
+  assert.ok(css.includes('.jk-tab[data-tab="backup"] { display: none; }'),
+    'Tab 栏中的备份入口应隐藏，避免与顶部一级模块重复');
+  // 平台条数为 JS 填充的真实数据，不写死
+  assert.ok(!/公司 \d+ · 岗位 \d+</.test(html), '左侧平台不应写死条数');
 });

@@ -95,10 +95,6 @@
       badge.textContent = platform === 'zhaopin' ? '智联招聘' : (platform === 'liepin' ? '猎聘' : 'BOSS直聘');
     }
     var platformLabel = platform === 'zhaopin' ? '智联招聘' : (platform === 'liepin' ? '猎聘' : 'BOSS直聘');
-    var subName = $('jkSubnavPlatformName');
-    if (subName) {
-      subName.textContent = '当前：' + platformLabel;
-    }
     var currentName = $('jkCurrentPlatformName');
     if (currentName) {
       currentName.textContent = platformLabel;
@@ -141,15 +137,6 @@
         button.classList.remove('is-active');
       }
       button.setAttribute('aria-selected', active ? 'true' : 'false');
-    });
-    // 二级子导航高亮与当前黑名单 Tab 同步
-    Array.prototype.forEach.call(document.querySelectorAll ? document.querySelectorAll('.jk-subnav-btn') : [], function (btn) {
-      var active = btn.getAttribute('data-subtab') === activeTab;
-      if (active) {
-        btn.classList.add('is-active');
-      } else {
-        btn.classList.remove('is-active');
-      }
     });
   }
 
@@ -621,11 +608,45 @@
   }
 
   /**
+   * 刷新左侧平台列表的真实条数：读取三个平台各自的黑名单数量，
+   * 与当前所展示平台无关，避免显示与数据不符的写死数字。
+   * storage.getAllData 在测试 mock 中忽略 platform 参数，读取失败时保留占位符。
+   */
+  async function renderPlatformCounts() {
+    if (!storageApi || typeof storageApi.getAllData !== 'function') {
+      return;
+    }
+    var counts = { boss: null, zhaopin: null, liepin: null };
+    var keys = ['boss', 'zhaopin', 'liepin'];
+    for (var i = 0; i < keys.length; i += 1) {
+      try {
+        var data = await storageApi.getAllData(keys[i]);
+        counts[keys[i]] = {
+          companies: Array.isArray(data.companies) ? data.companies.length : 0,
+          jobs: Array.isArray(data.jobs) ? data.jobs.length : 0
+        };
+      } catch (err) {
+        counts[keys[i]] = null;
+      }
+    }
+    var ids = { boss: 'jkCountBoss', zhaopin: 'jkCountZhaopin', liepin: 'jkCountLiepin' };
+    keys.forEach(function (key) {
+      var el = $(ids[key]);
+      if (!el) {
+        return;
+      }
+      var c = counts[key];
+      el.textContent = c ? ('公司 ' + c.companies + ' · 岗位 ' + c.jobs) : '—';
+    });
+  }
+
+  /**
    * 重新读取存储并渲染全部区域；只有用户显式增删/清空/导入时才会走到这里。
    */
   async function refresh() {
     currentData = await storageApi.getAllData(currentPlatform);
     render();
+    renderPlatformCounts();
   }
 
   /**
@@ -852,18 +873,6 @@
         });
       }
     });
-    // 二级子导航：平台模块下的三个黑名单管理项，行为等同点击对应 Tab。
-    if (document.querySelectorAll) {
-      Array.prototype.forEach.call(document.querySelectorAll('.jk-subnav-btn'), function (btn) {
-        btn.addEventListener('click', function () {
-          var tab = btn.getAttribute('data-subtab');
-          if (TAB_KEYS.indexOf(tab) !== -1) {
-            switchTab(tab);
-            renderModuleState(currentModule);
-          }
-        });
-      });
-    }
     renderModuleState(currentModule);
     // 平台分段切换：只换数据桶，内容 Tab 与筛选状态保持不变。
     ['jkPlatformBoss', 'jkPlatformZhaopin', 'jkPlatformLiepin'].forEach(function (id) {

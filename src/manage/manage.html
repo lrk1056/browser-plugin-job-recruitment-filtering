@@ -27,35 +27,34 @@
               data-module="backup" aria-selected="false" aria-controls="jkPanelBackup">备份与恢复</button>
     </nav>
 
-    <!-- 平台管理模块：左侧平台列表（平台选择在此完成）+ 右侧黑名单管理内容 -->
+    <!-- 平台管理模块：左侧平台列表（平台选择在此完成）+ 右侧黑名单管理内容。
+         右侧只保留一套导航（原有 jk-tabs），不再叠加第二排子项按钮。 -->
     <div class="jk-platform-layout" id="jkPlatformSubnav" role="group" aria-label="平台管理">
       <aside class="jk-platform-list" aria-label="选择平台">
-        <div class="jk-platform-list-title">选择平台 <span id="jkSubnavPlatformName">当前：BOSS直聘</span></div>
+        <div class="jk-platform-list-title">选择平台</div>
         <button type="button" id="jkPlatformBoss" class="jk-platform-btn jk-platform-list-btn is-active" data-platform="boss" aria-pressed="true">
           <i class="jk-platform-dot jk-dot-boss"></i><span class="jk-platform-label">BOSS直聘</span>
-          <small>公司 12 · 岗位 8</small>
+          <small id="jkCountBoss" class="jk-platform-count">—</small>
         </button>
         <button type="button" id="jkPlatformZhaopin" class="jk-platform-btn jk-platform-list-btn" data-platform="zhaopin" aria-pressed="false">
           <i class="jk-platform-dot jk-dot-zhaopin"></i><span class="jk-platform-label">智联招聘</span>
-          <small>公司 5 · 岗位 2</small>
+          <small id="jkCountZhaopin" class="jk-platform-count">—</small>
         </button>
         <button type="button" id="jkPlatformLiepin" class="jk-platform-btn jk-platform-list-btn" data-platform="liepin" aria-pressed="false">
           <i class="jk-platform-dot jk-dot-liepin"></i><span class="jk-platform-label">猎聘</span>
-          <small>公司 7 · 岗位 4</small>
+          <small id="jkCountLiepin" class="jk-platform-count">—</small>
         </button>
       </aside>
       <section class="jk-platform-content">
-        <div class="jk-subnav-label">黑名单管理（当前平台：<b id="jkCurrentPlatformName">BOSS直聘</b>）</div>
-        <div class="jk-subnav" role="group" aria-label="平台管理下的黑名单子项">
-          <button type="button" class="jk-subnav-btn is-active" data-subtab="company">公司黑名单</button>
-          <button type="button" class="jk-subnav-btn" data-subtab="keyword">岗位名称关键字黑名单</button>
-          <button type="button" class="jk-subnav-btn" data-subtab="job">岗位黑名单</button>
+        <div class="jk-section-head">
+          <div>
+            <h2>黑名单管理</h2>
+            <p class="jk-subtitle">当前平台：<b id="jkCurrentPlatformName">BOSS直聘</b> · 公司 / 关键词 / 岗位黑名单按平台隔离维护</p>
+          </div>
         </div>
-      </section>
-    </div>
 
-    <!-- 四个 Tab 保留原有结构/id/顺序，供实际内容面板切换使用；一级模块可见性由 JS 控制。 -->
-    <div class="jk-tabs" role="tablist" aria-label="黑名单管理分区">
+        <!-- 唯一一套黑名单导航：原有 jk-tabs（右侧内容区内），不再叠加第二排子项按钮。 -->
+        <div class="jk-tabs" role="tablist" aria-label="黑名单管理分区">
       <button type="button" id="jkTabCompany" class="jk-tab is-active" role="tab"
               aria-selected="true" aria-controls="jkPanelCompany" data-tab="company">公司黑名单</button>
       <button type="button" id="jkTabKeyword" class="jk-tab" role="tab" aria-selected="false" aria-controls="jkPanelKeyword" data-tab="keyword" tabindex="-1">岗位名称关键字黑名单</button>
@@ -65,7 +64,7 @@
               aria-selected="false" aria-controls="jkPanelBackup" data-tab="backup" tabindex="-1">备份与恢复</button>
     </div>
 
-    <!-- jkRows 仍是所有删除事件委托的共同祖先：四个 Tab 面板（含关键字面板）都在这里。 -->
+      <!-- jkRows 仍是所有删除事件委托的共同祖先：四个 Tab 面板（含关键字面板）都在这里。 -->
     <div id="jkRows" class="jk-tables">
 
       <!-- ── Tab 1：公司黑名单 ───────────────────────────────────────── -->
@@ -286,6 +285,9 @@
           <!-- 卸载前手动备份提醒：纯静态文案，无按钮、无弹窗、不读数据、不绑定事件 -->
           <p id="jkBackupNotice" class="jk-backup-notice">温馨提示：卸载插件前，请先手动导出「公司黑名单」和「职位黑名单」备份。卸载后本机数据会被浏览器一并清除，且无法在卸载过程中导出，重装后可用上方「导入」恢复。</p>
         </div>
+      </section>
+    </div>
+
       </section>
     </div>
 

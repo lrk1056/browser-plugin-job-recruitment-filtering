@@ -682,7 +682,6 @@ body {
   }
 
   .jk-platform-layout { grid-template-columns: 1fr; }
-  .jk-platform-list { position: static; }
 }
 
 /* ── 平台管理：左侧平台列表（平台选择在此完成）+ 右侧黑名单内容 ────── */
@@ -699,8 +698,6 @@ body {
   border-radius: 12px;
   padding: 10px;
   background: #fafbff;
-  position: sticky;
-  top: 12px;
 }
 
 .jk-platform-list-title {
@@ -848,25 +845,9 @@ body[data-module="backup"] .jk-platform-layout { display: none; }
   font-weight: 500;
 }
 
-.jk-subnav-btn {
-  appearance: none;
-  border: 1px solid var(--jk-primary-border);
-  border-radius: 999px;
-  padding: 5px 12px;
-  font: inherit;
-  font-size: 12px;
-  color: var(--jk-primary-text);
-  background: #ffffff;
-  cursor: pointer;
-  transition: background .15s, color .15s;
-}
-
-.jk-subnav-btn.is-active {
-  background: var(--jk-primary);
-  border-color: var(--jk-primary);
-  color: #ffffff;
-  font-weight: 600;
-}
-
 /* 一级模块为备份时，隐藏四个 Tab 栏（备份面板独立展示，不再混在黑名单 Tab 里） */
 body[data-module="backup"] .jk-tabs { display: none; }
+
+/* 备份与恢复已提升为顶部一级模块；Tab 栏中的旧入口隐藏，避免同一功能出现两次。
+   DOM 保留 jkTabBackup，供 ?tab=backup 旧路由与 switchModule 内部复用。 */
+.jk-tab[data-tab="backup"] { display: none; }
