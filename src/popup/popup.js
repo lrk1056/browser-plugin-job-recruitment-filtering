@@ -511,12 +511,16 @@
    */
   function renderKeywordTags(keywords) {
     var box = $('keywordTags');
+    var count = $('keywordCount');
+    var list = Array.isArray(keywords) ? keywords : [];
+    if (count) {
+      count.textContent = String(list.length);
+    }
     if (!box) {
       return;
     }
-    var list = Array.isArray(keywords) ? keywords : [];
     if (list.length === 0) {
-      box.innerHTML = '<span class="keyword-tag keyword-tag-empty">未设置关键词</span>';
+      box.innerHTML = '<div class="keyword-empty">未设置关键词，当前不做关键词过滤</div>';
       return;
     }
     box.innerHTML = list.map(function (word) {
@@ -554,44 +558,72 @@
     }).join('');
   }
 
+  /** Popup 黑名单 Tab 顺序与 id 映射：默认落在岗位 Tab。 */
+  var POPUP_TAB_KEYS = ['job', 'company', 'keyword'];
+  var POPUP_TAB_BUTTON_IDS = {
+    job: 'tabJob', company: 'tabCompany', keyword: 'tabKeyword'
+  };
+  var POPUP_TAB_PANEL_IDS = {
+    job: 'panelJob', company: 'panelCompany', keyword: 'panelKeyword'
+  };
+
   /**
    * 切换黑名单 Tab：只同步按钮态与面板可见性，不读写存储、不触发刷新。
-   * @param {string} tab 目标 Tab 标识：company / job
+   * @param {string} tab 目标 Tab 标识：job / company / keyword
    */
   function switchTab(tab) {
-    var isCompany = tab === 'company';
-    var tabCompany = $('tabCompany');
-    var tabJob = $('tabJob');
-    var panelCompany = $('panelCompany');
-    var panelJob = $('panelJob');
-    if (!tabCompany || !tabJob || !panelCompany || !panelJob) {
+    if (POPUP_TAB_KEYS.indexOf(tab) === -1) {
       return;
     }
-    if (isCompany) {
-      tabCompany.classList.add('is-active');
-      tabJob.classList.remove('is-active');
-    } else {
-      tabJob.classList.add('is-active');
-      tabCompany.classList.remove('is-active');
+    POPUP_TAB_KEYS.forEach(function (key) {
+      var selected = key === tab;
+      var button = $(POPUP_TAB_BUTTON_IDS[key]);
+      var panel = $(POPUP_TAB_PANEL_IDS[key]);
+      if (button) {
+        if (selected) {
+          button.classList.add('is-active');
+        } else {
+          button.classList.remove('is-active');
+        }
+        button.setAttribute('aria-selected', selected ? 'true' : 'false');
+      }
+      if (panel) {
+        panel.hidden = !selected;
+      }
+    });
+  }
+
+  /**
+   * 读取当前激活的 Tab 标识，供「打开管理页」携带对应子项。
+   * 所有按钮都未命中时回退到岗位 Tab。
+   * @returns {string} job / company / keyword
+   */
+  function getActiveTabKey() {
+    for (var i = 0; i < POPUP_TAB_KEYS.length; i += 1) {
+      var key = POPUP_TAB_KEYS[i];
+      var button = $(POPUP_TAB_BUTTON_IDS[key]);
+      if (button && button.classList.contains('is-active')) {
+        return key;
+      }
     }
-    tabCompany.setAttribute('aria-selected', isCompany ? 'true' : 'false');
-    tabJob.setAttribute('aria-selected', isCompany ? 'false' : 'true');
-    panelCompany.hidden = !isCompany;
-    panelJob.hidden = isCompany;
+    return 'job';
   }
 
   /**
    * 在新标签页打开独立黑名单管理页。
    * 不申请 tabs 权限：创建标签页本身无需 tabs 权限；若环境不支持则退化为 window.open。
+   * @param {string} [tabOverride] 指定落在哪个子 Tab；缺省沿用 Popup 当前 Tab
    */
-  function openManagePage() {
+  function openManagePage(tabOverride) {
     var url = '../manage/manage.html';
     if (typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.getURL) {
       url = chrome.runtime.getURL('src/manage/manage.html');
     }
     // 携带当前平台与用户正在看的 Tab，并显式声明一级模块为「平台管理」：
     // 三个黑名单是平台模块下的子项，备份与恢复为平级一级模块，需从管理页顶部单独进入。
-    var activeTab = $('tabJob') && $('tabJob').classList.contains('is-active') ? 'job' : 'company';
+    // 直接绑定 click 时事件对象会作为第一参传入，因此只接受字符串显式指定。
+    var forcedTab = typeof tabOverride === 'string' ? tabOverride : '';
+    var activeTab = forcedTab || getActiveTabKey();
     url += '?module=platform&platform=' + encodeURIComponent(currentPlatform) +
       '&tab=' + encodeURIComponent(activeTab);
     if (typeof chrome !== 'undefined' && chrome.tabs && chrome.tabs.create) {
@@ -684,12 +716,22 @@
     }
     $('openManageBtn').addEventListener('click', openManagePage);
 
-    ['tabCompany', 'tabJob'].forEach(function (tabId) {
-      var tab = $(tabId);
+    POPUP_TAB_KEYS.forEach(function (key) {
+      var tab = $(POPUP_TAB_BUTTON_IDS[key]);
+      if (!tab) {
+        return;
+      }
       tab.addEventListener('click', function () {
-        switchTab(tab.getAttribute('data-tab'));
+        switchTab(key);
       });
     });
+
+    var keywordManageBtn = $('keywordManageBtn');
+    if (keywordManageBtn) {
+      keywordManageBtn.addEventListener('click', function () {
+        openManagePage('keyword');
+      });
+    }
 
     $('toggleEnabled').addEventListener('change', async function (event) {
       try {

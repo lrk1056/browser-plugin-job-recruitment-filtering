@@ -72,31 +72,13 @@
         <span id="scanStats" class="scan-stats">本次已扫描 0 / 隐藏 0（请在职位列表页打开）</span>
         <button type="button" id="refreshStatsBtn" class="btn btn-mini" title="重新读取当前职位页的统计">刷新</button>
       </div>
-      <div class="keyword-display">
-        <div class="keyword-display-head">岗位关键字<span id="keywordHitStats" class="keyword-hit">关键词命中 0 条</span></div>
-        <div id="keywordTags" class="keyword-tags"></div>
-      </div>
     </section>
 
-    <!-- 黑名单双 Tab：岗位 / 公司，切换只改展示 -->
+    <!-- 黑名单三 Tab：岗位 / 公司 / 关键字，切换只改展示 -->
     <div class="popup-tabs" role="tablist" aria-label="黑名单类型">
       <button type="button" id="tabJob" class="popup-tab is-active" role="tab" data-tab="job" aria-selected="true" aria-controls="panelJob">岗位</button>
       <button type="button" id="tabCompany" class="popup-tab" role="tab" data-tab="company" aria-selected="false" aria-controls="panelCompany">公司</button>
-    </div>
-
-    <div id="panelCompany" class="popup-panel" role="tabpanel" aria-labelledby="tabCompany" data-tab-panel="company" hidden>
-      <!-- 企业黑名单：Popup 仅展示，维护请到管理页 -->
-      <section class="panel">
-        <div class="panel-heading">
-          <div>
-            <h2>公司</h2>
-            <p class="panel-subtitle">仅展示，维护请到管理页</p>
-          </div>
-          <span id="companyCount" class="badge">0</span>
-        </div>
-        <div id="companyListCount" class="list-count"></div>
-        <div id="companyList" class="list-box"></div>
-      </section>
+      <button type="button" id="tabKeyword" class="popup-tab" role="tab" data-tab="keyword" aria-selected="false" aria-controls="panelKeyword">关键字</button>
     </div>
 
     <div id="panelJob" class="popup-panel" role="tabpanel" aria-labelledby="tabJob" data-tab-panel="job">
@@ -105,7 +87,6 @@
         <div class="panel-heading">
           <div>
             <h2>岗位</h2>
-            <p class="panel-subtitle">按 jobId 或「公司+职位+地点」识别</p>
           </div>
           <span id="jobCount" class="badge">0</span>
         </div>
@@ -113,6 +94,41 @@
         <div id="jobList" class="list-box"></div>
         <div class="panel-footer">
           <button type="button" id="jobClearBtn" class="btn btn-text btn-danger-text">清空职位黑名单</button>
+        </div>
+      </section>
+    </div>
+
+    <div id="panelCompany" class="popup-panel" role="tabpanel" aria-labelledby="tabCompany" data-tab-panel="company" hidden>
+      <!-- 企业黑名单：Popup 仅展示，维护请到管理页 -->
+      <section class="panel">
+        <div class="panel-heading">
+          <div>
+            <h2>公司</h2>
+          </div>
+          <span id="companyCount" class="badge">0</span>
+        </div>
+        <div id="companyListCount" class="list-count"></div>
+        <div id="companyList" class="list-box"></div>
+      </section>
+    </div>
+
+    <div id="panelKeyword" class="popup-panel" role="tabpanel" aria-labelledby="tabKeyword" data-tab-panel="keyword" hidden>
+      <!-- 岗位关键字：Popup 仅展示标签与当前页命中数，维护请到管理页 -->
+      <section class="panel">
+        <div class="panel-heading">
+          <div>
+            <h2>岗位关键字</h2>
+          </div>
+          <span id="keywordCount" class="badge">0</span>
+        </div>
+        <div class="keyword-summary">
+          <span id="keywordHitStats" class="keyword-hit">关键词命中 0 条</span>
+          <span class="keyword-scope">仅统计当前页面</span>
+        </div>
+        <div id="keywordTags" class="keyword-tags keyword-cloud"></div>
+        <p class="keyword-note">包含匹配，忽略大小写与空白；关键字不随备份导出。</p>
+        <div class="panel-footer">
+          <button type="button" id="keywordManageBtn" class="btn btn-text btn-link">到管理页维护关键字</button>
         </div>
       </section>
     </div>

@@ -6,7 +6,7 @@
  * 对照本轮需求逐条给出实证：
  *  1) 删干净：「黑名单筛选」面板及 5 个 id / 5 个 class / 1 变量 4 函数 / filterBlacklist 调用全部为 0；
  *     但 core/blacklist.js 的 filterBlacklist 定义必须保留（核心逻辑不变）。
- *  2) 双 Tab：role / aria / data-tab / aria-controls / aria-labelledby 完整，默认仅企业面板可见，
+ *  2) 三 Tab：role / aria / data-tab / aria-controls / aria-labelledby 完整，默认仅岗位面板可见，
  *     文案逐字一致；运行时点击可来回切换，is-active / aria-selected / hidden 同步。
  *  3) 只改展示：Tab 切换零写 storage、零读 storage、零发消息；refresh 后当前 Tab 不重置。
  *  4) 功能不变：两表全量渲染与计数、删除原值、二次清空、手动添加、两类导入导出、
@@ -120,36 +120,51 @@ test('删干净但没误伤：core/blacklist.js 的 filterBlacklist 定义仍在
   assert.equal(blacklistApi.filterBlacklist(data, { type: 'all' }).jobs.length, 1);
 });
 
-// ===== 2. 双 Tab：结构与 CSS 静态断言 =====
+// ===== 2. 三 Tab：结构与 CSS 静态断言 =====
 
-test('双 Tab：HTML role / aria / data-tab / aria-controls / 文案逐字完整', () => {
+test('三 Tab：HTML role / aria / data-tab / aria-controls / 文案逐字完整', () => {
   const html = read(POPUP_HTML);
   // 容器
   assert.ok(/<div class="popup-tabs" role="tablist" aria-label="黑名单类型">/.test(html),
     '应有 .popup-tabs[role=tablist][aria-label=黑名单类型] 容器');
-  // 两个 Tab 按钮
+  // 三个 Tab 按钮
   assert.ok(/id="tabJob"[^>]*class="popup-tab is-active"[^>]*role="tab"[^>]*data-tab="job"[^>]*aria-selected="true"[^>]*aria-controls="panelJob"[^>]*>岗位<\/button>/.test(html),
     'tabJob 应为首项、文案「岗位」');
   assert.ok(/id="tabCompany"[^>]*class="popup-tab"[^>]*role="tab"[^>]*data-tab="company"[^>]*aria-selected="false"[^>]*aria-controls="panelCompany"[^>]*>公司<\/button>/.test(html),
     'tabCompany 应为次项、文案「公司」');
-  // 两个面板
+  assert.ok(/id="tabKeyword"[^>]*class="popup-tab"[^>]*role="tab"[^>]*data-tab="keyword"[^>]*aria-selected="false"[^>]*aria-controls="panelKeyword"[^>]*>关键字<\/button>/.test(html),
+    'tabKeyword 应为第三项、文案「关键字」');
+  // 键盘可达的视觉顺序与 DOM 顺序一致：岗位 → 公司 → 关键字
+  assert.ok(html.indexOf('id="tabJob"') < html.indexOf('id="tabCompany"'),
+    '岗位 Tab 应排在公司之前');
+  assert.ok(html.indexOf('id="tabCompany"') < html.indexOf('id="tabKeyword"'),
+    '关键字 Tab 应排在公司之后');
+  // 三个面板
   assert.ok(/id="panelJob"[^>]*class="popup-panel"[^>]*role="tabpanel"[^>]*aria-labelledby="tabJob"[^>]*data-tab-panel="job"/.test(html),
     'panelJob 必须声明 role / aria-labelledby / data-tab-panel 且初始可见');
   assert.ok(/id="panelCompany"[^>]*class="popup-panel"[^>]*role="tabpanel"[^>]*aria-labelledby="tabCompany"[^>]*data-tab-panel="company"[^>]*hidden/.test(html),
     'panelCompany 必须声明完整属性且初始 hidden');
+  assert.ok(/id="panelKeyword"[^>]*class="popup-panel"[^>]*role="tabpanel"[^>]*aria-labelledby="tabKeyword"[^>]*data-tab-panel="keyword"[^>]*hidden/.test(html),
+    'panelKeyword 必须声明完整属性且初始 hidden');
   assert.equal(idCount(html, 'panelJob'), 1, 'panelJob 只能出现一次');
-  // 默认激活岗位：panelJob 不得 hidden，panelCompany 初始 hidden。
+  assert.equal(idCount(html, 'panelKeyword'), 1, 'panelKeyword 只能出现一次');
+  // 默认激活岗位：panelJob 不得 hidden，另两个面板初始 hidden。
   const jobTag = html.match(/<div id="panelJob"[^>]*>/)[0];
   assert.ok(!/\shidden/.test(jobTag), 'panelJob 初始不得 hidden');
 });
 
-test('双 Tab：CSS 新增规则齐备、[hidden] 守卫存在、list-count 保留', () => {
+test('三 Tab：CSS 新增规则齐备、[hidden] 守卫存在、list-count 保留', () => {
   const css = read(POPUP_CSS);
   ['.popup-tabs', '.popup-tab', '.popup-tab.is-active', '.popup-tab:focus-visible', '.popup-panel[hidden]']
     .forEach((sel) => assert.ok(css.includes(sel), `popup.css 缺少新增样式：${sel}`));
   assert.ok(/\.popup-panel\[hidden\]\s*\{\s*display:\s*none/.test(css),
     '.popup-panel[hidden]{display:none} 守卫必须存在');
   assert.ok(/\.list-count\s*\{/.test(css), '.list-count 样式必须保留');
+  // 关键字面板专用排版：命中概览、标签云限高、空状态与维护入口样式。
+  ['.keyword-summary', '.keyword-hit', '.keyword-cloud', '.keyword-empty', '.keyword-note', '.btn-link']
+    .forEach((sel) => assert.ok(css.includes(sel), `popup.css 缺少关键字面板样式：${sel}`));
+  assert.ok(/\.keyword-cloud\s*\{[^}]*overflow-y:\s*auto/.test(css),
+    '关键字标签云应限高滚动，避免关键词过多撑高 Popup');
 });
 
 // ===== DOM shim：真实执行 popup.js 的 IIFE =====
@@ -226,12 +241,16 @@ function setupPopup(data) {
   // 模拟 HTML 里的静态属性：Tab 切换依据 data-tab 决定目标面板。
   el('tabCompany').setAttribute('data-tab', 'company');
   el('tabJob').setAttribute('data-tab', 'job');
+  el('tabKeyword').setAttribute('data-tab', 'keyword');
   el('tabCompany').className = 'popup-tab is-active';
   el('tabJob').className = 'popup-tab';
+  el('tabKeyword').className = 'popup-tab';
   el('tabCompany').setAttribute('aria-selected', 'true');
   el('tabJob').setAttribute('aria-selected', 'false');
+  el('tabKeyword').setAttribute('aria-selected', 'false');
   el('panelCompany').hidden = false;
   el('panelJob').hidden = true;
+  el('panelKeyword').hidden = true;
 
   globalThis.document = {
     body: new El('body'),
@@ -367,6 +386,7 @@ const PUA_SALARY = pua(1) + pua(5) + '-' + pua(2) + pua(5) + 'K';
 function sampleData() {
   return {
     settings: { version: 1, minSalaryK: 20, enabled: true },
+    keywords: ['外包', '外派', '培训'],
     companies: [
       { name: '字节跳动', reason: 'manual', createdAt: '2020-01-01T00:00:00.000Z' },
       { name: '<img src=x onerror=alert(1)>', reason: 'manual', createdAt: '2020-01-02T00:00:00.000Z' }
@@ -384,30 +404,45 @@ function sampleData() {
 
 // ===== 3. 运行时：Tab 切换与「只改展示」 =====
 
-test('运行时：初始仅企业面板可见，点击岗位 Tab 再点回，状态全程同步', async () => {
+test('运行时：初始仅企业面板可见，点击岗位 / 关键字 Tab 再点回，状态全程同步', async () => {
   const env = setupPopup(sampleData());
   await flush();
 
   assert.equal(env.el('panelCompany').hidden, false, '初始企业面板可见');
   assert.equal(env.el('panelJob').hidden, true, '初始岗位面板隐藏');
+  assert.equal(env.el('panelKeyword').hidden, true, '初始关键字面板隐藏');
   assert.equal(env.el('tabCompany').getAttribute('aria-selected'), 'true');
   assert.equal(env.el('tabJob').getAttribute('aria-selected'), 'false');
+  assert.equal(env.el('tabKeyword').getAttribute('aria-selected'), 'false');
   assert.ok(env.el('tabCompany').classList.contains('is-active'));
   assert.ok(!env.el('tabJob').classList.contains('is-active'));
 
   env.click('tabJob');
   assert.equal(env.el('panelJob').hidden, false, '点击岗位 Tab 后岗位面板可见');
   assert.equal(env.el('panelCompany').hidden, true, '点击岗位 Tab 后企业面板隐藏');
+  assert.equal(env.el('panelKeyword').hidden, true, '点击岗位 Tab 后关键字面板仍然隐藏');
   assert.equal(env.el('tabJob').getAttribute('aria-selected'), 'true');
   assert.equal(env.el('tabCompany').getAttribute('aria-selected'), 'false');
+  assert.equal(env.el('tabKeyword').getAttribute('aria-selected'), 'false');
   assert.ok(env.el('tabJob').classList.contains('is-active'));
   assert.ok(!env.el('tabCompany').classList.contains('is-active'));
+
+  env.click('tabKeyword');
+  assert.equal(env.el('panelKeyword').hidden, false, '点击关键字 Tab 后关键字面板可见');
+  assert.equal(env.el('panelJob').hidden, true, '关键词 Tab 下岗位面板隐藏');
+  assert.equal(env.el('panelCompany').hidden, true, '关键词 Tab 下企业面板隐藏');
+  assert.equal(env.el('tabKeyword').getAttribute('aria-selected'), 'true');
+  assert.equal(env.el('tabJob').getAttribute('aria-selected'), 'false');
+  assert.equal(env.el('tabCompany').getAttribute('aria-selected'), 'false');
+  assert.ok(env.el('tabKeyword').classList.contains('is-active'));
 
   env.click('tabCompany');
   assert.equal(env.el('panelCompany').hidden, false, '点回企业 Tab 后恢复');
   assert.equal(env.el('panelJob').hidden, true);
+  assert.equal(env.el('panelKeyword').hidden, true);
   assert.equal(env.el('tabCompany').getAttribute('aria-selected'), 'true');
   assert.equal(env.el('tabJob').getAttribute('aria-selected'), 'false');
+  assert.equal(env.el('tabKeyword').getAttribute('aria-selected'), 'false');
 });
 
 test('运行时：Tab 切换零写 storage、零读 storage、零发消息；refresh 后当前 Tab 不重置', async () => {
@@ -417,20 +452,48 @@ test('运行时：Tab 切换零写 storage、零读 storage、零发消息；ref
   const messagesAfterInit = env.calls.messages.length;
 
   env.click('tabJob');
+  env.click('tabKeyword');
   env.click('tabCompany');
-  env.click('tabJob');
+  env.click('tabKeyword');
 
   assert.deepEqual(env.calls.writes, [], 'Tab 切换不得写任何 storage');
   assert.equal(env.calls.getAllData, readsAfterInit, 'Tab 切换不得重新读取 storage');
   assert.equal(env.calls.messages.length, messagesAfterInit, 'Tab 切换不得发 runtime 消息');
 
-  // 触发一次真实 refresh（订阅回调），当前 Tab 应保持岗位，不被重置回企业。
+  // 触发一次真实 refresh（订阅回调），当前 Tab 应保持关键字，不被重置回企业。
   env.refresh();
   await flush();
-  assert.equal(env.el('panelJob').hidden, false, 'refresh 后当前岗位 Tab 不应被重置');
+  assert.equal(env.el('panelKeyword').hidden, false, 'refresh 后当前关键字 Tab 不应被重置');
   assert.equal(env.el('panelCompany').hidden, true, 'refresh 后企业面板仍应隐藏');
-  assert.equal(env.el('tabJob').getAttribute('aria-selected'), 'true');
+  assert.equal(env.el('panelJob').hidden, true, 'refresh 后岗位面板仍应隐藏');
+  assert.equal(env.el('tabKeyword').getAttribute('aria-selected'), 'true');
   assert.deepEqual(env.calls.writes, [], 'refresh 也不得写 storage');
+});
+
+test('运行时：关键字 Tab 展示计数与标签；两个管理页入口都会把 keyword 传给管理页', async () => {
+  const env = setupPopup(sampleData());
+  await flush();
+
+  assert.equal(env.el('keywordCount').textContent, '3', '关键字计数应等于标签数量');
+  assert.equal((env.el('keywordTags').innerHTML.match(/class="keyword-tag"/g) || []).length, 3);
+  assert.ok(env.el('keywordTags').innerHTML.includes('外包'), '关键字标签应正常展示');
+  assert.equal(env.el('keywordHitStats').textContent, '关键词命中 0 条', '关键字 Tab 内保留命中统计');
+
+  // 面板内的维护入口：无论当前在哪个 Tab，都强制落到管理页的关键字子项。
+  env.click('tabJob');
+  env.click('keywordManageBtn');
+  assert.equal(env.calls.tabsCreate.length, 1);
+  assert.match(env.calls.tabsCreate[0].url, /[?&]tab=keyword(&|$)/,
+    '关键字面板维护入口应携带 tab=keyword');
+
+  // 顶部打开管理页：跟随当前 Tab，关键字 Tab 下同样落到 keyword。
+  env.click('tabKeyword');
+  env.click('openManageBtn');
+  assert.equal(env.calls.tabsCreate.length, 2);
+  assert.match(env.calls.tabsCreate[1].url, /[?&]tab=keyword(&|$)/,
+    '顶部入口应跟随当前关键字 Tab');
+  assert.match(env.calls.tabsCreate[1].url, /[?&]platform=boss/,
+    '仍应携带当前平台参数');
 });
 
 // ===== 4. 运行时：功能逻辑不变 =====
@@ -636,9 +699,9 @@ test('零越界：README 三处 popup 描述已同步，管理页四 Tab 段落/
   const r = read('README.md');
   // 三处 popup 描述：正文筛选说明、目录结构两行。
   assert.ok(r.includes('Popup 已移除「黑名单筛选」区'), 'README 应说明 Popup 已移除筛选区');
-  assert.ok(r.includes('企业黑名单与岗位黑名单改为通过 Tab 切换查看'), 'README 应说明双 Tab 切换');
-  assert.ok(/popup\.html\s+# Popup 结构（含企业\/岗位黑名单双 Tab/.test(r), '目录结构 popup.html 描述应同步双 Tab');
-  assert.ok(/popup\.js\s+# Popup 交互（含双 Tab 切换/.test(r), '目录结构 popup.js 描述应同步双 Tab');
+  assert.ok(r.includes('岗位、公司、关键字三个黑名单改为通过 Tab 切换查看'), 'README 应说明三 Tab 切换');
+  assert.ok(/popup\.html\s+# Popup 结构（含岗位\/公司\/关键字三个 Tab/.test(r), '目录结构 popup.html 描述应同步三 Tab');
+  assert.ok(/popup\.js\s+# Popup 交互（含三 Tab 切换/.test(r), '目录结构 popup.js 描述应同步三 Tab');
   // QA 独立复核：三 Tab → 四 Tab 是本轮需求明确要求的正当变更，旧的「三 Tab 段落保留」
   // 断言已失效；改为验证四 Tab 描述、新增关键词规则与备份边界均已同步。
   ['管理页采用**四 Tab 结构**',

@@ -198,6 +198,12 @@ body {
   font-weight: 600;
 }
 
+/* 三个黑名单面板已无副标题：标题与计数徽标垂直居中，收紧头部留白 */
+.popup-panel .panel-heading {
+  align-items: center;
+  margin-bottom: 10px;
+}
+
 .panel-subtitle {
   margin: 3px 0 0;
   color: var(--text-muted);
@@ -299,56 +305,74 @@ body {
   white-space: nowrap;
 }
 
-/* 岗位名称关键字黑名单外显：词标签 chips + 命中统计，浅色信息态 */
-.keyword-display {
-  margin-top: 10px;
-  padding: 8px 10px;
+/* 岗位关键字：独立 Tab 内的命中概览 + 标签云，浅色信息态 */
+.keyword-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 10px;
   border: 1px solid var(--primary-border);
   border-left: 3px solid var(--primary);
   border-radius: 8px;
   background: var(--primary-soft);
 }
 
-.keyword-display-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  color: #334155;
+.keyword-hit {
+  flex: 0 0 auto;
+  color: var(--primary-text);
   font-size: 11px;
   font-weight: 600;
 }
 
-.keyword-hit {
+.keyword-scope {
   flex: 0 0 auto;
-  color: var(--primary-text);
+  color: var(--text-muted);
   font-size: 10px;
-  font-weight: 600;
 }
 
 .keyword-tags {
   display: flex;
   flex-wrap: wrap;
-  gap: 5px;
-  margin-top: 7px;
+  align-content: flex-start;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.keyword-cloud {
+  max-height: 168px;
+  overflow-y: auto;
+  padding-right: 2px;
 }
 
 .keyword-tag {
   display: inline-flex;
   align-items: center;
-  padding: 2px 8px;
+  padding: 3px 9px;
   border: 1px solid var(--primary-border);
   border-radius: 999px;
   background: #ffffff;
   color: var(--primary-text);
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 600;
 }
 
-.keyword-tag-empty {
-  border-color: #e2e8f0;
+.keyword-empty {
+  width: 100%;
+  padding: 16px 10px;
+  border: 1px dashed var(--border);
+  border-radius: 8px;
+  background: #f8fafc;
   color: #94a3b8;
-  font-weight: 400;
+  font-size: 11px;
+  text-align: center;
+}
+
+.keyword-note {
+  margin: 10px 0 0;
+  color: var(--text-muted);
+  font-size: 10px;
+  line-height: 1.5;
 }
 
 /* 通用控件 */
@@ -420,6 +444,14 @@ body {
 .btn-danger-text.confirming {
   color: #b91c1c;
   font-weight: 700;
+}
+
+.btn-link {
+  color: var(--primary-text);
+}
+
+.btn-link:hover {
+  color: var(--primary-dark);
 }
 
 .btn-mini {
@@ -564,10 +596,11 @@ body {
   font-size: 10px;
 }
 
-/* 黑名单双 Tab：企业黑名单 / 岗位黑名单，仅切换面板可见性 */
+/* 黑名单三 Tab：岗位 / 公司 / 关键字，等宽分段，仅切换面板可见性 */
 .popup-tabs {
   display: flex;
   align-items: stretch;
+  gap: 2px;
   margin-bottom: 12px;
   border-bottom: 1px solid var(--border);
 }
@@ -575,9 +608,11 @@ body {
 .popup-tab {
   flex: 1 1 0;
   min-width: 0;
-  padding: 8px 10px;
+  margin-bottom: -1px;
+  padding: 9px 8px 8px;
   border: 0;
   border-bottom: 2px solid transparent;
+  border-radius: 8px 8px 0 0;
   background: transparent;
   color: var(--text-muted);
   font: inherit;
@@ -585,15 +620,17 @@ body {
   font-weight: 500;
   text-align: center;
   cursor: pointer;
-  transition: color 0.15s ease, border-color 0.15s ease;
+  transition: color 0.15s ease, border-color 0.15s ease, background 0.15s ease;
 }
 
 .popup-tab:hover {
+  background: #f8fafc;
   color: var(--text);
 }
 
 .popup-tab.is-active {
   border-bottom-color: var(--primary);
+  background: var(--primary-soft);
   color: var(--primary);
   font-weight: 600;
 }
