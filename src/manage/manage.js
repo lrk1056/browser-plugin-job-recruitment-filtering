@@ -94,11 +94,6 @@
     if (badge) {
       badge.textContent = platform === 'zhaopin' ? '智联招聘' : (platform === 'liepin' ? '猎聘' : 'BOSS直聘');
     }
-    var platformLabel = platform === 'zhaopin' ? '智联招聘' : (platform === 'liepin' ? '猎聘' : 'BOSS直聘');
-    var currentName = $('jkCurrentPlatformName');
-    if (currentName) {
-      currentName.textContent = platformLabel;
-    }
     ['jkPlatformBoss', 'jkPlatformZhaopin', 'jkPlatformLiepin'].forEach(function (id) {
       var button = $(id);
       if (!button) {
@@ -213,6 +208,23 @@
   };
   var TAB_SCROLL_IDS = {
     company: 'jkCompanyScroll', keyword: 'jkKeywordScroll', job: 'jkJobScroll', backup: 'jkBackupScroll'
+  };
+
+  /**
+   * 可排序列表头映射：tab → 排序字段 → 表头 id。
+   * 只有在此表中的列可点击排序，地点 / 来源 / 操作等列保持静态。
+   */
+  var SORT_HEADERS = {
+    company: {
+      name: 'jkCompanySortName',
+      createdAt: 'jkCompanySortCreatedAt'
+    },
+    job: {
+      title: 'jkJobSortTitle',
+      company: 'jkJobSortCompany',
+      salaryLower: 'jkJobSortSalary',
+      createdAt: 'jkJobSortCreatedAt'
+    }
   };
 
   var currentData = storageApi ? storageApi.createDefaultData() : null;
@@ -605,6 +617,7 @@
     renderCompanyList(companyFiltered);
     renderKeywordList();
     renderJobList(jobFiltered);
+    updateSortHeaders();
   }
 
   /**
@@ -668,37 +681,51 @@
   }
 
   /**
-   * 只重置本 Tab 的筛选 / 排序 / 分页，不动其它 Tab 的 state 与控件。
-   * @param {string} tab company / job
+   * 同步两个列表的表头排序态：当前排序列高亮、写入 data-dir 与 aria-sort，
+   * 非排序列恢复为未选中。只改展示属性，不读写存储。
    */
-  function resetTabFilter(tab) {
-    if (tab === 'company') {
-      var company = tabState.company;
-      company.filter.company = '';
-      company.sort.field = 'createdAt';
-      company.sort.dir = 'desc';
-      company.page = 1;
-      company.pageSize = 20;
-      $('jkFilterCompany').value = '';
-      $('jkCompanySortField').value = 'createdAt';
-      $('jkCompanySortDir').value = 'desc';
-      $('jkCompanyPageSize').value = '20';
-    } else if (tab === 'job') {
-      var job = tabState.job;
-      job.filter.company = '';
-      job.filter.title = '';
-      job.sort.field = 'createdAt';
-      job.sort.dir = 'desc';
-      job.page = 1;
-      job.pageSize = 20;
-      $('jkJobFilterCompany').value = '';
-      $('jkFilterTitle').value = '';
-      $('jkJobSortField').value = 'createdAt';
-      $('jkJobSortDir').value = 'desc';
-      $('jkJobPageSize').value = '20';
-    } else {
+  function updateSortHeaders() {
+    ['company', 'job'].forEach(function (tab) {
+      var headers = SORT_HEADERS[tab];
+      var sort = tabState[tab].sort;
+      Object.keys(headers).forEach(function (field) {
+        var th = $(headers[field]);
+        if (!th) {
+          return;
+        }
+        var active = sort.field === field;
+        if (active) {
+          th.classList.add('is-sorted');
+        } else {
+          th.classList.remove('is-sorted');
+        }
+        th.setAttribute('data-dir', active ? sort.dir : '');
+        th.setAttribute('aria-sort', active
+          ? (sort.dir === 'asc' ? 'ascending' : 'descending')
+          : 'none');
+      });
+    });
+  }
+
+  /**
+   * 点击表头排序：新字段默认升序，已选字段在升序 / 降序间切换，并回到第 1 页。
+   * 非可排序字段直接忽略。
+   * @param {string} tab company / job
+   * @param {string} field 排序字段
+   */
+  function applySort(tab, field) {
+    var headers = SORT_HEADERS[tab];
+    if (!headers || !Object.prototype.hasOwnProperty.call(headers, field)) {
       return;
     }
+    var sort = tabState[tab].sort;
+    if (sort.field === field) {
+      sort.dir = sort.dir === 'asc' ? 'desc' : 'asc';
+    } else {
+      sort.field = field;
+      sort.dir = 'asc';
+    }
+    tabState[tab].page = 1;
     render();
   }
 
@@ -964,22 +991,28 @@
       }
     });
 
-    /* ── 公司 Tab：筛选 / 排序 / 分页 / 维护 ── */
+    /* ── 表头排序（两个列表共用）：点击或 Enter / Space ── */
+    Object.keys(SORT_HEADERS).forEach(function (tab) {
+      Object.keys(SORT_HEADERS[tab]).forEach(function (field) {
+        var th = $(SORT_HEADERS[tab][field]);
+        if (!th) {
+          return;
+        }
+        th.addEventListener('click', function () {
+          applySort(tab, field);
+        });
+        th.addEventListener('keydown', function (event) {
+          if (event.key === 'Enter' || event.key === ' ' || event.key === 'Spacebar') {
+            event.preventDefault();
+            applySort(tab, field);
+          }
+        });
+      });
+    });
+
+    /* ── 公司 Tab：筛选 / 分页 / 维护 ── */
     $('jkFilterCompany').addEventListener('input', function () {
       applyFilter('company');
-    });
-    $('jkCompanySortField').addEventListener('change', function () {
-      tabState.company.sort.field = $('jkCompanySortField').value || 'createdAt';
-      tabState.company.page = 1;
-      render();
-    });
-    $('jkCompanySortDir').addEventListener('change', function () {
-      tabState.company.sort.dir = $('jkCompanySortDir').value || 'desc';
-      tabState.company.page = 1;
-      render();
-    });
-    $('jkCompanyResetFilter').addEventListener('click', function () {
-      resetTabFilter('company');
     });
     $('jkCompanyPageSize').addEventListener('change', function () {
       var value = $('jkCompanyPageSize').value;
@@ -1077,25 +1110,12 @@
       notifyContent();
     }, '关键词已清空');
 
-    /* ── 岗位 Tab：筛选 / 排序 / 分页 ── */
+    /* ── 岗位 Tab：筛选 / 分页 ── */
     $('jkJobFilterCompany').addEventListener('input', function () {
       applyFilter('job');
     });
     $('jkFilterTitle').addEventListener('input', function () {
       applyFilter('job');
-    });
-    $('jkJobSortField').addEventListener('change', function () {
-      tabState.job.sort.field = $('jkJobSortField').value || 'createdAt';
-      tabState.job.page = 1;
-      render();
-    });
-    $('jkJobSortDir').addEventListener('change', function () {
-      tabState.job.sort.dir = $('jkJobSortDir').value || 'desc';
-      tabState.job.page = 1;
-      render();
-    });
-    $('jkJobResetFilter').addEventListener('click', function () {
-      resetTabFilter('job');
     });
     $('jkJobPageSize').addEventListener('change', function () {
       var value = $('jkJobPageSize').value;

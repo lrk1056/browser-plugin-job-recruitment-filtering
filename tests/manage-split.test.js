@@ -277,13 +277,11 @@ test('manage.js：历史混合文本记录展示兜底——地点/薪资有值�
    * QA 独立复核：新结构默认排序为 createdAt desc（最新在前），因此两条 2020-02-02 /
    * 2020-02-03 的记录默认呈反序。经核对两条记录的名字、拆出的薪资/地点、删除键均正确，
    * 拆分与展示功能未被破坏——差异纯由排序默认值改变造成。
-   * 为保持本测试原本「按插入顺序核对字段拆分」的意图，这里显式切到 createdAt 升序，
-   * 而不是放宽为集合比较；默认降序行为另在 tabs.test.js 中单独验证。
+   * 为保持本测试原本「按插入顺序核对字段拆分」的意图，这里点击「加入时间」表头切到
+   * createdAt 升序（默认 desc，同一表头再次点击即切换升/降序），
+   * 而不是放宽为集合比较；默认降序与表头排序行为另在 tabs.test.js 中单独验证。
    */
-  env.el('jkJobSortField').value = 'createdAt';
-  env.el('jkJobSortField').fire('change');
-  env.el('jkJobSortDir').value = 'asc';
-  env.el('jkJobSortDir').fire('change');
+  env.el('jkJobSortCreatedAt').fire('click');
 
   const jobHtml = env.el('jkJobRows').innerHTML;
   const nameCells = Array.from(jobHtml.matchAll(/<td class="jk-name">([\s\S]*?)<\/td>/g), (m) => m[1]);

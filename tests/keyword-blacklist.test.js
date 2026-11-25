@@ -632,17 +632,16 @@ test('D4：公司 Tab 零回归——添加 / 删除 / 清空 / 筛选 / 排序 
   assert.ok(env.el('jkCompanyRows').innerHTML.includes('字节跳动'));
   assert.ok(!env.el('jkCompanyRows').innerHTML.includes('腾讯科技'));
   assert.equal(env.el('jkCompanyListCount').textContent, '当前显示 1 / 共 1 条');
-  env.el('jkCompanyResetFilter').fire('click');
+  env.el('jkFilterCompany').value = '';
+  env.el('jkFilterCompany').fire('input');
   await flush();
-  assert.ok(env.el('jkCompanyRows').innerHTML.includes('字节跳动'), '重置筛选后应恢复全部');
-  assert.ok(env.el('jkCompanyRows').innerHTML.includes('新公司'), '重置筛选后添加的公司也应显示');
+  assert.ok(env.el('jkCompanyRows').innerHTML.includes('字节跳动'), '清空筛选后应恢复全部');
+  assert.ok(env.el('jkCompanyRows').innerHTML.includes('新公司'), '清空筛选后添加的公司也应显示');
   assert.equal(env.el('jkCompanyRows').innerHTML.includes('腾讯科技'), false, '已删除的公司不应复活');
 
-  // 排序
-  env.el('jkCompanySortField').value = 'name';
-  env.el('jkCompanySortField').fire('change');
-  env.el('jkCompanySortDir').value = 'asc';
-  env.el('jkCompanySortDir').fire('change');
+  // 排序：点击公司名称表头触发升序
+  env.el('jkCompanySortName').fire('click');
+  assert.equal(env.el('jkCompanySortName').getAttribute('aria-sort'), 'ascending');
   assert.ok(env.el('jkCompanyRows').innerHTML.length > 0);
 
   // 分页
@@ -676,8 +675,7 @@ test('D5：Tab 切换 / 筛选 / 排序 / 分页对 storage 写 API 零命中', 
   env.clickTab('company');
   env.el('jkFilterCompany').value = '字节';
   env.el('jkFilterCompany').fire('input');
-  env.el('jkCompanySortField').fire('change');
-  env.el('jkCompanySortDir').fire('change');
+  env.el('jkCompanySortName').fire('click');
   env.el('jkCompanyPageSize').fire('change');
   env.el('jkCompanyPrevPage').fire('click');
   env.el('jkCompanyNextPage').fire('click');
@@ -685,7 +683,7 @@ test('D5：Tab 切换 / 筛选 / 排序 / 分页对 storage 写 API 零命中', 
   env.el('jkJobFilterCompany').fire('input');
   env.el('jkFilterTitle').value = 'Java';
   env.el('jkFilterTitle').fire('input');
-  env.el('jkJobSortField').fire('change');
+  env.el('jkJobSortSalary').fire('click');
   env.el('jkJobPageSize').fire('change');
   assert.deepEqual(env.calls.writes, before, '纯展示操作绝不能调用任何写 storage API');
 });
@@ -963,7 +961,7 @@ test('G2：#133/#171/#228——Popup 公司操作入口移除后，公司数据�
   // 管理页入口仍在，且结构完整
   const mgr = read('src/manage/manage.html');
   ['jkCompanyInput', 'jkAddCompany', 'jkClearCompanies', 'jkFilterCompany',
-    'jkCompanySortField', 'jkCompanySortDir', 'jkCompanyPageSize'].forEach((id) => {
+    'jkCompanySortName', 'jkCompanySortCreatedAt', 'jkCompanyPageSize'].forEach((id) => {
     assert.equal(idCount(mgr, id), 1, `管理页必须保留 ${id}`);
   });
   assert.equal(idCount(mgr, 'data-jk-remove-company'), 0, '删除属性由 JS 动态生成，静态 HTML 不应写死');

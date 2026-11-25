@@ -538,14 +538,12 @@ test('运行时：管理页三 Tab 切换/筛选/排序/分页对 storage 写 AP
 
   env.el('jkFilterCompany').value = '字节';
   env.el('jkFilterCompany').fire('input');
-  env.el('jkCompanySortField').value = 'name';
-  env.el('jkCompanySortField').fire('change');
+  env.el('jkCompanySortName').fire('click');
   env.el('jkCompanyPageSize').value = '10';
   env.el('jkCompanyPageSize').fire('change');
   env.el('jkCompanyNextPage').fire('click');
-  env.el('jkCompanyResetFilter').fire('click');
 
-  assert.deepEqual(env.calls.writes, [], 'Tab/筛选/排序/分页/重置全程不得写 storage');
+  assert.deepEqual(env.calls.writes, [], 'Tab/筛选/表头排序/分页全程不得写 storage');
   assert.equal(env.calls.getAllData, readsAfterInit, '纯展示操作不得重新读 storage');
 });
 

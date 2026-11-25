@@ -468,7 +468,8 @@ test('平台管理页方案 B：左侧平台列表选择平台，右侧为黑名
   // 平台按钮仍绑定 switchPlatform，数据源隔离不变
   assert.ok(js.includes("switchPlatform(button.getAttribute('data-platform'))"),
     '左侧平台按钮应绑定平台切换');
-  assert.ok(css.includes('grid-template-columns: 210px 1fr'), '应为左侧列表 + 右侧内容两列布局');
+  assert.ok(/grid-template-columns:\s*210px\s+minmax\(0,\s*1fr\)/.test(css),
+    '应为左侧列表 + 右侧内容两列布局，且右列可收缩避免撑出横向滚动');
   // 平台条数应为真实数据占位，由 JS 填充，不写死假值
   ['Boss', 'Zhaopin', 'Liepin'].forEach((k) => {
     assert.ok(html.includes('id="jkCount' + k + '"'), `应含 ${k} 真实条数占位`);

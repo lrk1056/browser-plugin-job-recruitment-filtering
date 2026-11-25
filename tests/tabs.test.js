@@ -1,14 +1,14 @@
 'use strict';
 
 /**
- * 管理页三 Tab 重构独立验证（QA 独立编写，不复用工程师结论）。
+ * 管理页四 Tab 结构独立验证（QA 独立编写，不复用工程师结论）。
  *
  * 目标：证明「代码真的能工作」，而不是确认 DOM 里出现了几个 id。
- *  1) 静态：三 Tab / 三面板 role+aria 完整、初始仅一个面板可见、独立滚动容器；
+ *  1) 静态：四 Tab / 四面板 role+aria 完整、初始仅一个面板可见、独立滚动容器；
  *  2) 分离性：全部备份/恢复/卸载控件只出现在备份面板，两个列表面板出现次数为 0；
  *  3) 状态自管：用 DOM shim 真实执行 manage.js IIFE，验证关键词与 scrollTop 跨 Tab 保留、
- *     两个 Tab 互不串扰、resetTabFilter 只清本 Tab、纯内存不写 storage；
- *  4) 排序：公司名称/时间、岗位薪资下限（含 PUA decode）升降序，且不改 currentData；
+ *     两个列表 Tab 的筛选与表头排序互不串扰、纯内存不写 storage；
+ *  4) 排序：点击表头按公司名称/时间、岗位薪资下限（含 PUA decode）等字段升降序，且不改 currentData；
  *  5) 分页：pageSize、翻页、筛选回第 1 页、删除越界自动回退；
  *  6) 只改展示：Tab/筛选/排序/分页/滚动路径对全部写 storage API 命中数为 0；
  *  7) 保留项：PUA 解码、字段拆分、删除键原值、两类导入导出、escapeHtml、安全边界；
@@ -155,14 +155,16 @@ test('每 Tab 控件归位：公司筛选只在公司面板，岗位筛选/薪�
   const jobPanel = html.slice(jobStart, companyStart);
   const companyPanel = html.slice(companyStart, keywordStart);
 
-  ['jkFilterCompany', 'jkCompanySortField', 'jkCompanySortDir', 'jkCompanyResetFilter',
+  ['jkFilterCompany',
+    'jkCompanySortName', 'jkCompanySortCreatedAt',
     'jkCompanyPageSize', 'jkCompanyPageInfo', 'jkCompanyPrevPage', 'jkCompanyNextPage',
     'jkCompanyListCount', 'jkCompanyEmpty', 'jkCompanySection', 'jkCompanyRows', 'jkCompanyCount']
     .forEach((id) => {
       assert.equal((companyPanel.match(new RegExp(`id="${id}"`, 'g')) || []).length, 1, `${id} 应在公司面板`);
       assert.equal((jobPanel.match(new RegExp(`id="${id}"`, 'g')) || []).length, 0, `${id} 不应在岗位面板`);
     });
-  ['jkJobFilterCompany', 'jkFilterTitle', 'jkJobSortField', 'jkJobSortDir', 'jkJobResetFilter',
+  ['jkJobFilterCompany', 'jkFilterTitle',
+    'jkJobSortTitle', 'jkJobSortCompany', 'jkJobSortSalary', 'jkJobSortCreatedAt',
     'jkJobPageSize', 'jkJobPageInfo', 'jkJobPrevPage', 'jkJobNextPage',
     'jkJobListCount', 'jkJobEmpty', 'jkJobSection', 'jkJobRows', 'jkJobCount']
     .forEach((id) => {
@@ -170,10 +172,24 @@ test('每 Tab 控件归位：公司筛选只在公司面板，岗位筛选/薪�
       assert.equal((companyPanel.match(new RegExp(`id="${id}"`, 'g')) || []).length, 0, `${id} 不应在公司面板`);
     });
 
-  // 薪资只用于岗位排序：薪资下限选项只存在于岗位排序下拉，且没有任何薪资筛选输入。
-  assert.ok(/id="jkJobSortField"[\s\S]*?value="salaryLower"/.test(jobPanel), '岗位排序应含 salaryLower');
-  assert.ok(!/id="jkCompanySortField"[\s\S]*?value="salaryLower"/.test(companyPanel), '公司排序不应含 salaryLower');
+  // 薪资只用于岗位排序：薪资列是岗位面板独有的可排序表头，公司表不含该排序键。
+  assert.ok(/id="jkJobSortSalary"[^>]*data-sort-key="salaryLower"/.test(jobPanel), '岗位表薪资列应可排序');
+  assert.ok(!/data-sort-key="salaryLower"/.test(companyPanel), '公司表不应含薪资排序键');
   assert.ok(!/id="jkSalary/.test(html), '不应存在独立的薪资筛选控件');
+
+  // 旧排序下拉 / 重置筛选控件必须彻底移除，避免新旧入口并存。
+  ['jkCompanySortField', 'jkCompanySortDir', 'jkJobSortField', 'jkJobSortDir',
+    'jkCompanyResetFilter', 'jkJobResetFilter']
+    .forEach((id) => {
+      assert.ok(!html.includes(`id="${id}"`), `旧排序/重置控件 ${id} 应已移除`);
+      assert.ok(!read('src/manage/manage.js').includes(`'${id}'`), `manage.js 不应再引用 ${id}`);
+    });
+
+  // 不可排序列不响应点击：地点 / 来源 / 操作均无 data-sort-key。
+  ['地点', '来源', '操作'].forEach((label) => {
+    const cell = (jobPanel.match(new RegExp(`<th([^>]*)>${label}</th>`)) || [])[1] || '';
+    assert.ok(cell && !cell.includes('data-sort-key'), `${label} 列不应可排序`);
+  });
 });
 
 // ===== 3. 运行时 shim =====
@@ -502,34 +518,32 @@ test('状态自管：每个 Tab 的 scrollTop 独立保存并在切回时恢复'
   assert.equal(env.el('jkJobScroll').scrollTop, 777, '直接改公司滚动值不应影响岗位内存状态');
 });
 
-test('状态自管：resetTabFilter 只清本 Tab，不动另一个 Tab 的筛选/排序/分页', async () => {
+test('状态自管：两个 Tab 的筛选与表头排序互不串扰', async () => {
   const env = setupTabs(twoRowsData());
   await flush();
 
   env.el('jkFilterCompany').value = 'A公司';
   env.el('jkFilterCompany').fire('input');
-  env.el('jkCompanySortField').value = 'name';
-  env.el('jkCompanySortField').fire('change');
+  env.el('jkCompanySortName').fire('click');
   env.el('jkJobFilterCompany').value = 'B公司';
   env.el('jkJobFilterCompany').fire('input');
-  env.el('jkJobSortField').value = 'title';
-  env.el('jkJobSortField').fire('change');
+  env.el('jkJobSortTitle').fire('click');
 
-  env.el('jkCompanyResetFilter').fire('click');
+  assert.ok(env.el('jkCompanySortName').classList.contains('is-sorted'), '公司表头应高亮当前排序列');
+  assert.equal(env.el('jkCompanySortName').getAttribute('aria-sort'), 'ascending');
+  assert.ok(!env.el('jkCompanySortCreatedAt').classList.contains('is-sorted'), '公司非当前排序列不高亮');
+  assert.ok(env.el('jkJobSortTitle').classList.contains('is-sorted'), '岗位表头应独立高亮');
+  assert.ok(!env.el('jkJobSortCreatedAt').classList.contains('is-sorted'), '岗位非当前排序列不高亮');
+  assert.equal(nameCells(env.el('jkCompanyRows').innerHTML).length, 1, '公司筛选只作用于公司表');
+  assert.equal(nameCells(env.el('jkJobRows').innerHTML).length, 1, '岗位筛选只作用于岗位表');
 
-  assert.equal(env.el('jkFilterCompany').value, '', '公司关键词被清空');
-  assert.equal(env.el('jkCompanySortField').value, 'createdAt', '公司排序恢复默认');
-  assert.equal(env.el('jkCompanySortDir').value, 'desc', '公司方向恢复默认');
-  assert.equal(env.el('jkCompanyPageSize').value, '20', '公司 pageSize 恢复默认');
+  // 手动清空公司筛选：岗位筛选与两表排序状态均不应被连带修改。
+  env.el('jkFilterCompany').value = '';
+  env.el('jkFilterCompany').fire('input');
   assert.equal(nameCells(env.el('jkCompanyRows').innerHTML).length, 2, '公司列表恢复全部');
-  assert.equal(env.el('jkJobFilterCompany').value, 'B公司', '岗位关键词不应被公司重置清掉');
-  assert.equal(env.el('jkJobSortField').value, 'title', '岗位排序不应被公司重置改写');
-  assert.equal(nameCells(env.el('jkJobRows').innerHTML).length, 1, '岗位筛选结果不应被公司重置改写');
-
-  env.el('jkJobResetFilter').fire('click');
-  assert.equal(env.el('jkJobFilterCompany').value, '', '岗位关键词被清空');
-  assert.equal(env.el('jkJobSortField').value, 'createdAt', '岗位排序恢复默认');
-  assert.equal(nameCells(env.el('jkJobRows').innerHTML).length, 2, '岗位列表恢复全部');
+  assert.equal(env.el('jkJobFilterCompany').value, 'B公司', '岗位关键词不应被公司筛选清掉');
+  assert.equal(nameCells(env.el('jkJobRows').innerHTML).length, 1, '岗位筛选结果不应被公司筛选改写');
+  assert.ok(env.el('jkJobSortTitle').classList.contains('is-sorted'), '岗位排序不应被公司筛选重置');
 });
 
 test('状态自管：全部状态只在内存，刷新（重新执行 IIFE）后重置', async () => {
@@ -568,25 +582,29 @@ test('排序：公司按名称/加入时间升降序正确，且不改 currentDa
 
   assert.deepEqual(nameCells(env.el('jkCompanyRows').innerHTML), ['Zeta公司', 'Alpha公司', 'Beta公司'],
     '默认按 createdAt desc');
+  assert.equal(env.el('jkCompanySortCreatedAt').getAttribute('aria-sort'), 'descending');
 
-  env.el('jkCompanySortField').value = 'name';
-  env.el('jkCompanySortField').fire('change');
-  env.el('jkCompanySortDir').value = 'asc';
-  env.el('jkCompanySortDir').fire('change');
+  // 首次点击公司名称：新字段默认升序。
+  env.el('jkCompanySortName').fire('click');
   assert.deepEqual(nameCells(env.el('jkCompanyRows').innerHTML), ['Alpha公司', 'Beta公司', 'Zeta公司'],
     '按公司名称升序');
+  assert.equal(env.el('jkCompanySortName').getAttribute('aria-sort'), 'ascending');
+  assert.ok(env.el('jkCompanySortName').classList.contains('is-sorted'));
+  assert.ok(!env.el('jkCompanySortCreatedAt').classList.contains('is-sorted'));
 
-  env.el('jkCompanySortDir').value = 'desc';
-  env.el('jkCompanySortDir').fire('change');
+  // 再次点击同一表头：切换为降序。
+  env.el('jkCompanySortName').fire('click');
   assert.deepEqual(nameCells(env.el('jkCompanyRows').innerHTML), ['Zeta公司', 'Beta公司', 'Alpha公司'],
     '按公司名称降序');
+  assert.equal(env.el('jkCompanySortName').getAttribute('aria-sort'), 'descending');
+  assert.equal(env.el('jkCompanySortName').getAttribute('data-dir'), 'desc');
 
-  env.el('jkCompanySortField').value = 'createdAt';
-  env.el('jkCompanySortField').fire('change');
-  env.el('jkCompanySortDir').value = 'asc';
-  env.el('jkCompanySortDir').fire('change');
+  // 切到加入时间：新字段默认升序。
+  env.el('jkCompanySortCreatedAt').fire('click');
   assert.deepEqual(nameCells(env.el('jkCompanyRows').innerHTML), ['Beta公司', 'Alpha公司', 'Zeta公司'],
     '按加入时间升序');
+  assert.equal(env.el('jkCompanySortCreatedAt').getAttribute('aria-sort'), 'ascending');
+  assert.ok(!env.el('jkCompanySortName').classList.contains('is-sorted'));
 
   assert.deepEqual(data, before, '排序不得改动存储中的原始记录');
   assert.equal(env.el('jkCompanyCount').textContent, '3', '排序不得改变总数');
@@ -622,15 +640,17 @@ test('排序：岗位按 salaryLower 升降序正确，PUA 薪资先解码再解
   assert.ok(!fontApi.hasPuaDigits(env.el('jkJobRows').innerHTML), '展示文本不得残留 PUA');
   assert.ok(env.el('jkJobRows').innerHTML.includes('>10-20K</td>'), 'PUA 薪资应解码后显示');
 
-  env.el('jkJobSortField').value = 'salaryLower';
-  env.el('jkJobSortField').fire('change'); // dir 仍为 desc
-  assert.deepEqual(nameCells(env.el('jkJobRows').innerHTML), ['高薪岗', '中薪岗', '低薪岗'],
-    '薪资下限降序');
-
-  env.el('jkJobSortDir').value = 'asc';
-  env.el('jkJobSortDir').fire('change');
+  // 首次点击薪资表头：新字段默认升序。
+  env.el('jkJobSortSalary').fire('click');
   assert.deepEqual(nameCells(env.el('jkJobRows').innerHTML), ['低薪岗', '中薪岗', '高薪岗'],
     '薪资下限升序（PUA 记录按 10K 排在 5K 与 30K 之间）');
+  assert.equal(env.el('jkJobSortSalary').getAttribute('aria-sort'), 'ascending');
+
+  // 再次点击同一表头：切换为降序。
+  env.el('jkJobSortSalary').fire('click');
+  assert.deepEqual(nameCells(env.el('jkJobRows').innerHTML), ['高薪岗', '中薪岗', '低薪岗'],
+    '薪资下限降序');
+  assert.equal(env.el('jkJobSortSalary').getAttribute('aria-sort'), 'descending');
 
   assert.deepEqual(data, before, '薪资排序不得改动存储原值');
   assert.equal(env.el('jkJobCount').textContent, '3');
@@ -656,18 +676,37 @@ test('排序：岗位按公司/岗位名排序同样只作用于展示副本', a
   const env = setupTabs(data);
   await flush();
 
-  env.el('jkJobSortField').value = 'title';
-  env.el('jkJobSortField').fire('change');
-  env.el('jkJobSortDir').value = 'asc';
-  env.el('jkJobSortDir').fire('change');
+  env.el('jkJobSortTitle').fire('click');
   assert.deepEqual(nameCells(env.el('jkJobRows').innerHTML), ['岗位甲', '岗位乙'],
     '岗位名按 zh-CN localeCompare 升序：甲(jiǎ) 在 乙(yǐ) 之前');
+  assert.ok(env.el('jkJobSortTitle').classList.contains('is-sorted'));
 
-  env.el('jkJobSortField').value = 'company';
-  env.el('jkJobSortField').fire('change'); // dir 保持 asc
+  env.el('jkJobSortCompany').fire('click');
   assert.deepEqual(nameCells(env.el('jkJobRows').innerHTML), ['岗位乙', '岗位甲'],
     '按公司升序：A公司(岗位乙) 在 Z公司(岗位甲) 之前');
+  assert.equal(env.el('jkJobSortCompany').getAttribute('aria-sort'), 'ascending');
+  assert.ok(!env.el('jkJobSortTitle').classList.contains('is-sorted'), '换列后旧排序列应取消高亮');
   assert.deepEqual(data, before, '字段排序不得改动存储原值');
+});
+
+test('表头排序：Enter / Space 键可触发，与点击共用同一排序状态', async () => {
+  const env = setupTabs(twoRowsData());
+  await flush();
+
+  env.el('jkJobSortTitle').fire('keydown', { key: 'Enter', preventDefault() {} });
+  assert.equal(env.el('jkJobSortTitle').getAttribute('aria-sort'), 'ascending',
+    'Enter 应触发排序');
+
+  env.el('jkJobSortTitle').fire('keydown', { key: ' ', preventDefault() {} });
+  assert.equal(env.el('jkJobSortTitle').getAttribute('aria-sort'), 'descending',
+    'Space 应在同一列上切换升 / 降序');
+
+  // 非可排序列未绑定点击/键盘处理：静态结构里没有 data-sort-key。
+  const html = read('src/manage/manage.html');
+  ['地点', '来源', '操作'].forEach((label) => {
+    const th = (html.match(new RegExp(`<th([^>]*)>${label}</th>`)) || [])[1] || '';
+    assert.ok(!th.includes('data-sort-key'), `${label} 列不应可排序`);
+  });
 });
 
 // ===== 7. 分页 =====
@@ -767,7 +806,7 @@ test('分页：公司 Tab 有独立分页状态，与岗位 Tab 分页互不串�
 
 // ===== 8. 只改展示：写 API 命中数必须为零 =====
 
-test('只改展示：Tab 切换/筛选/排序/分页/滚动/重置全程零 storage 写', async () => {
+test('只改展示：Tab 切换/筛选/排序/分页/滚动全程零 storage 写', async () => {
   const env = setupTabs(twoRowsData());
   await flush();
   assert.deepEqual(env.calls.writes, [], '初次渲染只读不写');
@@ -781,14 +820,10 @@ test('只改展示：Tab 切换/筛选/排序/分页/滚动/重置全程零 stor
   env.el('jkJobFilterCompany').fire('input');
   env.el('jkFilterTitle').value = '岗位乙';
   env.el('jkFilterTitle').fire('input');
-  env.el('jkCompanySortField').value = 'name';
-  env.el('jkCompanySortField').fire('change');
-  env.el('jkCompanySortDir').value = 'asc';
-  env.el('jkCompanySortDir').fire('change');
-  env.el('jkJobSortField').value = 'salaryLower';
-  env.el('jkJobSortField').fire('change');
-  env.el('jkJobSortDir').value = 'asc';
-  env.el('jkJobSortDir').fire('change');
+  env.el('jkCompanySortName').fire('click');
+  env.el('jkCompanySortCreatedAt').fire('click');
+  env.el('jkJobSortSalary').fire('click');
+  env.el('jkJobSortTitle').fire('click');
   env.el('jkCompanyPageSize').value = '10';
   env.el('jkCompanyPageSize').fire('change');
   env.el('jkJobPageSize').value = 'all';
@@ -799,8 +834,6 @@ test('只改展示：Tab 切换/筛选/排序/分页/滚动/重置全程零 stor
   env.el('jkJobScroll').scrollTop = 240;
   env.clickTab('job');
   env.clickTab('company');
-  env.el('jkCompanyResetFilter').fire('click');
-  env.el('jkJobResetFilter').fire('click');
   await flush();
 
   assert.deepEqual(env.calls.writes, [], '所有展示层操作都应零 storage 写');
@@ -811,11 +844,11 @@ test('只改展示：Tab 切换/筛选/排序/分页/滚动/重置全程零 stor
   assert.deepEqual(env.calls.writes, ['removeCompany'], '显式删除才允许写 storage');
 });
 
-test('只改展示（静态）：switchTab/applyFilter/resetTabFilter/render 函数体无写操作字面量', () => {
+test('只改展示（静态）：switchTab/applyFilter/applySort/render 函数体无写操作字面量', () => {
   const js = read('src/manage/manage.js');
   const writes = ['setSettings', 'addCompany', 'addJob', 'removeCompany', 'removeJob',
     'clearCompanies', 'clearJobs', 'importBackup', 'writeData', 'storage.set', '.set('];
-  ['switchTab', 'applyTabVisibility', 'applyFilter', 'resetTabFilter', 'render',
+  ['switchTab', 'applyTabVisibility', 'applyFilter', 'applySort', 'updateSortHeaders', 'render',
     'renderCompanyList', 'renderJobList', 'sortCompanyRows', 'sortJobRows', 'paginateRows']
     .forEach((name) => {
       const body = extractFunction(js, name);

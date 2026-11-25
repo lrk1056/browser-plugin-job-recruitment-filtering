@@ -47,10 +47,7 @@
       </aside>
       <section class="jk-platform-content">
         <div class="jk-section-head">
-          <div>
-            <h2>黑名单管理</h2>
-            <p class="jk-subtitle">当前平台：<b id="jkCurrentPlatformName">BOSS直聘</b> · 岗位 / 公司 / 岗位关键字按平台隔离维护</p>
-          </div>
+          <h2>黑名单管理</h2>
         </div>
 
         <!-- 唯一一套黑名单导航：原有 jk-tabs（右侧内容区内），不再叠加第二排子项按钮。 -->
@@ -75,37 +72,20 @@
           <div class="jk-section-head">
             <div>
               <h2>岗位</h2>
-              <p class="jk-subtitle">按 jobId 或「公司+职位+地点」识别 · 筛选 / 排序 / 分页仅影响展示，薪资下限仅用于排序</p>
+              <p class="jk-subtitle">按 jobId 或「公司+职位+地点」识别 · 点击表头排序，薪资列按区间下限；筛选 / 分页仅影响展示</p>
             </div>
             <span id="jkJobListCount" class="jk-badge">当前显示 0 / 共 0 条</span>
           </div>
 
           <div class="jk-filter-grid jk-filter-grid-job">
             <label class="jk-field">
-              <span>公司名称包含</span>
+              <span>公司名称</span>
               <input type="text" id="jkJobFilterCompany" placeholder="包含匹配，忽略大小写与空白" maxlength="80">
             </label>
             <label class="jk-field">
-              <span>岗位名称包含</span>
+              <span>岗位名称</span>
               <input type="text" id="jkFilterTitle" placeholder="包含匹配，忽略大小写与空白" maxlength="80">
             </label>
-            <label class="jk-field">
-              <span>排序字段</span>
-              <select id="jkJobSortField">
-                <option value="createdAt">加入时间</option>
-                <option value="title">岗位名称</option>
-                <option value="company">公司</option>
-                <option value="salaryLower">薪资下限</option>
-              </select>
-            </label>
-            <label class="jk-field">
-              <span>排序方向</span>
-              <select id="jkJobSortDir">
-                <option value="desc">降序</option>
-                <option value="asc">升序</option>
-              </select>
-            </label>
-            <button type="button" id="jkJobResetFilter" class="jk-btn jk-btn-ghost">重置筛选</button>
           </div>
 
           <div class="jk-toolbar jk-toolbar-job">
@@ -123,13 +103,13 @@
               <table class="jk-table jk-table-job">
                 <thead>
                   <tr>
-                    <th>岗位名称</th>
-                    <th>公司</th>
-                    <th>地点</th>
-                    <th>屏蔽时薪资</th>
-                    <th>来源</th>
-                    <th>加入时间</th>
-                    <th>操作</th>
+                    <th id="jkJobSortTitle" class="jk-th-sort" scope="col" data-sort-key="title" aria-sort="none" tabindex="0">岗位名称</th>
+                    <th id="jkJobSortCompany" class="jk-th-sort" scope="col" data-sort-key="company" aria-sort="none" tabindex="0">公司</th>
+                    <th scope="col">地点</th>
+                    <th id="jkJobSortSalary" class="jk-th-sort" scope="col" data-sort-key="salaryLower" aria-sort="none" tabindex="0">屏蔽时薪资</th>
+                    <th scope="col">来源</th>
+                    <th id="jkJobSortCreatedAt" class="jk-th-sort is-sorted" scope="col" data-sort-key="createdAt" data-dir="desc" aria-sort="descending" tabindex="0">加入时间</th>
+                    <th scope="col">操作</th>
                   </tr>
                 </thead>
                 <tbody id="jkJobRows"></tbody>
@@ -161,31 +141,16 @@
           <div class="jk-section-head">
             <div>
               <h2>公司</h2>
-              <p class="jk-subtitle">筛选 / 排序 / 分页仅影响展示，不会修改存储数据</p>
+              <p class="jk-subtitle">点击表头切换排序；筛选 / 分页仅影响展示，不会修改存储数据</p>
             </div>
             <span id="jkCompanyListCount" class="jk-badge">当前显示 0 / 共 0 条</span>
           </div>
 
           <div class="jk-filter-grid jk-filter-grid-company">
             <label class="jk-field">
-              <span>公司名称包含</span>
+              <span>公司名称</span>
               <input type="text" id="jkFilterCompany" placeholder="包含匹配，忽略大小写与空白" maxlength="80">
             </label>
-            <label class="jk-field">
-              <span>排序字段</span>
-              <select id="jkCompanySortField">
-                <option value="createdAt">加入时间</option>
-                <option value="name">公司名称</option>
-              </select>
-            </label>
-            <label class="jk-field">
-              <span>排序方向</span>
-              <select id="jkCompanySortDir">
-                <option value="desc">降序</option>
-                <option value="asc">升序</option>
-              </select>
-            </label>
-            <button type="button" id="jkCompanyResetFilter" class="jk-btn jk-btn-ghost">重置筛选</button>
           </div>
 
           <!-- 维护：手动添加公司、二次确认清空（公司 Tab 独有） -->
@@ -208,10 +173,10 @@
               <table class="jk-table">
                 <thead>
                   <tr>
-                    <th>公司名称</th>
-                    <th>来源</th>
-                    <th>加入时间</th>
-                    <th>操作</th>
+                    <th id="jkCompanySortName" class="jk-th-sort" scope="col" data-sort-key="name" aria-sort="none" tabindex="0">公司名称</th>
+                    <th scope="col">来源</th>
+                    <th id="jkCompanySortCreatedAt" class="jk-th-sort is-sorted" scope="col" data-sort-key="createdAt" data-dir="desc" aria-sort="descending" tabindex="0">加入时间</th>
+                    <th scope="col">操作</th>
                   </tr>
                 </thead>
                 <tbody id="jkCompanyRows"></tbody>
@@ -256,10 +221,7 @@
                aria-labelledby="jkTabBackup" data-tab-panel="backup" hidden>
         <div id="jkBackupScroll" class="jk-panel-scroll">
           <div class="jk-section-head">
-            <div>
-              <h2>集中备份与恢复</h2>
-              <p class="jk-subtitle">三种平台互相隔离 · 两种格式不可混用 · 导入/恢复前先校验，失败会阻止操作并说明原因</p>
-            </div>
+            <h2>集中备份与恢复</h2>
           </div>
 
           <!-- 一键操作 -->

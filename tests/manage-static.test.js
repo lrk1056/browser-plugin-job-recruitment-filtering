@@ -67,28 +67,29 @@ test('manage.js 引用的全部 jk-* id 都存在于 manage.html', () => {
   const missing = Array.from(new Set(usedIds)).filter((id) => !html.includes(`id="${id}"`));
   assert.deepEqual(missing, [], `manage.js 引用了 HTML 中不存在的 id：${missing.join(', ')}`);
   /*
-   * QA 独立复核（三 Tab 重构后更新）：
-   * 旧必选清单里的 jkFilterType / jkFilterSummary / jkResetFilter / jkEmpty / jkListCount
-   * 已由新结构等价取代，不是丢功能：
-   *   - jkFilterType（company/job/all 三态切表）→ 三 Tab + 两列表始终各自渲染；
-   *   - jkFilterSummary / jkListCount → jkCompanyListCount / jkJobListCount +
-   *     jkCompanyCount / jkJobCount（分页与总数分别回显）；
-   *   - jkResetFilter → jkCompanyResetFilter / jkJobResetFilter（各自只重置本 Tab）；
-   *   - jkEmpty → jkCompanyEmpty / jkJobEmpty（两个面板各有独立空状态）。
-   * 因此更新必选 id 清单，并额外断言旧 id 确已移除，防止新旧结构混用。
+   * QA 独立复核（表头排序改造后更新）：
+   * 旧的排序字段 / 排序方向下拉与「重置筛选」按钮已按需求移除；
+   * 排序入口改为可排序表头，等价能力如下：
+   *   - jkCompanySortField / jkCompanySortDir → jkCompanySortName / jkCompanySortCreatedAt；
+   *   - jkJobSortField / jkJobSortDir → jkJobSortTitle / jkJobSortCompany /
+   *     jkJobSortSalary / jkJobSortCreatedAt；
+   *   - jkCompanyResetFilter / jkJobResetFilter 已整体删除，不再提供“一键重置全部”。
+   * 旧 id 仍做反向断言，防止新旧结构混用。
    */
   ['jkFilterCompany', 'jkJobFilterCompany', 'jkFilterTitle',
-    'jkCompanyResetFilter', 'jkJobResetFilter',
     'jkRows', 'jkCompanyEmpty', 'jkJobEmpty',
     'jkCompanyListCount', 'jkJobListCount', 'jkCompanyCount', 'jkJobCount', 'jkStatus',
     'jkTabCompany', 'jkTabJob', 'jkTabBackup',
     'jkPanelCompany', 'jkPanelJob', 'jkPanelBackup',
     'jkCompanyScroll', 'jkJobScroll', 'jkBackupScroll',
-    'jkCompanySortField', 'jkCompanySortDir', 'jkJobSortField', 'jkJobSortDir',
+    'jkCompanySortName', 'jkCompanySortCreatedAt',
+    'jkJobSortTitle', 'jkJobSortCompany', 'jkJobSortSalary', 'jkJobSortCreatedAt',
     'jkCompanyPageSize', 'jkCompanyPageInfo', 'jkCompanyPrevPage', 'jkCompanyNextPage',
     'jkJobPageSize', 'jkJobPageInfo', 'jkJobPrevPage', 'jkJobNextPage']
     .forEach((id) => assert.ok(html.includes(`id="${id}"`), `管理页缺少 ${id}`));
-  ['jkFilterType', 'jkFilterSummary', 'jkListCount', 'jkEmpty', 'jkResetFilter']
+  ['jkFilterType', 'jkFilterSummary', 'jkListCount', 'jkEmpty', 'jkResetFilter',
+    'jkCompanySortField', 'jkCompanySortDir', 'jkJobSortField', 'jkJobSortDir',
+    'jkCompanyResetFilter', 'jkJobResetFilter']
     .forEach((id) => assert.ok(!html.includes(`id="${id}"`), `旧结构 id ${id} 应已移除`));
 });
 
@@ -250,4 +251,43 @@ test('content.js：黑名单判断仍早于薪资过滤，且屏蔽岗位时把 
   assert.ok(blacklistAt > 0 && salaryAt > blacklistAt, '黑名单判断必须早于薪资过滤');
   assert.ok(js.includes('await storageApi.addJob(info, \'manual\')'),
     '「屏蔽岗位」应把含 salaryText 的 info 直接传给 addJob');
+});
+
+test('检索区自适应：按可用宽度分列，长标签换行后控件仍对齐且不撑出容器', () => {
+  const css = read('src/manage/manage.css');
+  const grid = css.match(/\.jk-filter-grid\s*\{[\s\S]*?\}/);
+  assert.ok(grid, '缺少 .jk-filter-grid 规则');
+  assert.ok(/repeat\(auto-fit,\s*minmax\(min\(100%,\s*320px\),\s*1fr\)\)/.test(grid[0]),
+    '检索区应使用 auto-fit + minmax，随数量和容器宽度自动分列');
+  assert.ok(/align-items:\s*stretch/.test(grid[0]), '同一行检索项应拉伸到相同高度');
+
+  const field = css.match(/\.jk-filter-grid > \.jk-field\s*\{[\s\S]*?\}/);
+  assert.ok(field, '缺少检索项布局规则');
+  assert.ok(/justify-content:\s*space-between/.test(field[0]), '标签应置顶、控件应贴底对齐');
+  assert.ok(/min-width:\s*0/.test(field[0]), '检索项必须允许收缩，避免撑出容器');
+
+  const label = css.match(/\.jk-filter-grid > \.jk-field > span\s*\{[\s\S]*?\}/);
+  assert.ok(label && /overflow-wrap:\s*anywhere/.test(label[0]),
+    '检索条件文案必须可换行，长文本不得撑破容器');
+  assert.ok(/line-height:/.test(label[0]), '多行标签需要明确行高，换行后间距才整齐');
+
+  const jobRule = css.match(/\.jk-filter-grid-job\s*\{([\s\S]*?)\}/);
+  assert.ok(!jobRule || !/grid-template-columns/.test(jobRule[1]),
+    '岗位检索区不应再固定为两列，交由 auto-fit 自适应');
+});
+
+test('检索区字段标签去掉「包含」，占位提示与筛选控件保持不变', () => {
+  const html = read('src/manage/manage.html');
+  const fields = Array.from(
+    html.matchAll(/<label class="jk-field">\s*<span>([^<]+)<\/span>\s*<input type="text" id="([^"]+)"/g),
+    (m) => ({ label: m[1], id: m[2] })
+  );
+
+  assert.deepEqual(fields.map((f) => f.label), ['公司名称', '岗位名称', '公司名称'],
+    '三个检索字段标签都应去掉「包含」');
+  assert.deepEqual(fields.map((f) => f.id),
+    ['jkJobFilterCompany', 'jkFilterTitle', 'jkFilterCompany'],
+    '筛选输入框 id 与顺序不得变化');
+  assert.equal((html.match(/placeholder="包含匹配，忽略大小写与空白"/g) || []).length, 3,
+    '占位提示应保持原样');
 });
