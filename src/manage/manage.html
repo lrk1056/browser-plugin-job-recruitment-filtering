@@ -10,13 +10,9 @@
   <header class="jk-header">
     <div class="jk-header-copy">
       <h1>黑名单管理 <span id="jkPlatformBadge" class="jk-platform-badge">BOSS直聘</span></h1>
-      <p>集中查看与维护当前平台的公司 / 关键词 / 岗位黑名单；数据仅保存在本机浏览器，不联网</p>
+      <p>在「平台管理」中选择平台，集中查看与维护该平台的公司 / 关键词 / 岗位黑名单；数据仅保存在本机浏览器，不联网</p>
     </div>
-    <div class="jk-platform-switch" role="group" aria-label="平台切换">
-      <button type="button" id="jkPlatformBoss" class="jk-platform-btn is-active" data-platform="boss" aria-pressed="true">BOSS直聘</button>
-      <button type="button" id="jkPlatformZhaopin" class="jk-platform-btn" data-platform="zhaopin" aria-pressed="false">智联招聘</button>
-      <button type="button" id="jkPlatformLiepin" class="jk-platform-btn" data-platform="liepin" aria-pressed="false">猎聘</button>
-    </div>
+    <!-- 平台选择已移入「平台管理」模块内的左侧列表；此处仅保留只读徽标，不再全局切换。 -->
   </header>
 
   <div id="jkStatus" class="jk-status" role="status" aria-live="polite"></div>
@@ -31,12 +27,31 @@
               data-module="backup" aria-selected="false" aria-controls="jkPanelBackup">备份与恢复</button>
     </nav>
 
-    <!-- 二级导航：平台模块下的三个黑名单管理项 -->
-    <div class="jk-subnav" id="jkPlatformSubnav" role="group" aria-label="平台管理下的黑名单子项">
-      <span class="jk-subnav-label">黑名单管理（当前平台：<b id="jkSubnavPlatformName">BOSS直聘</b>）</span>
-      <button type="button" class="jk-subnav-btn is-active" data-subtab="company">公司黑名单</button>
-      <button type="button" class="jk-subnav-btn" data-subtab="keyword">岗位名称关键字黑名单</button>
-      <button type="button" class="jk-subnav-btn" data-subtab="job">岗位黑名单</button>
+    <!-- 平台管理模块：左侧平台列表（平台选择在此完成）+ 右侧黑名单管理内容 -->
+    <div class="jk-platform-layout" id="jkPlatformSubnav" role="group" aria-label="平台管理">
+      <aside class="jk-platform-list" aria-label="选择平台">
+        <div class="jk-platform-list-title">选择平台 <span id="jkSubnavPlatformName">当前：BOSS直聘</span></div>
+        <button type="button" id="jkPlatformBoss" class="jk-platform-btn jk-platform-list-btn is-active" data-platform="boss" aria-pressed="true">
+          <i class="jk-platform-dot jk-dot-boss"></i><span class="jk-platform-label">BOSS直聘</span>
+          <small>公司 12 · 岗位 8</small>
+        </button>
+        <button type="button" id="jkPlatformZhaopin" class="jk-platform-btn jk-platform-list-btn" data-platform="zhaopin" aria-pressed="false">
+          <i class="jk-platform-dot jk-dot-zhaopin"></i><span class="jk-platform-label">智联招聘</span>
+          <small>公司 5 · 岗位 2</small>
+        </button>
+        <button type="button" id="jkPlatformLiepin" class="jk-platform-btn jk-platform-list-btn" data-platform="liepin" aria-pressed="false">
+          <i class="jk-platform-dot jk-dot-liepin"></i><span class="jk-platform-label">猎聘</span>
+          <small>公司 7 · 岗位 4</small>
+        </button>
+      </aside>
+      <section class="jk-platform-content">
+        <div class="jk-subnav-label">黑名单管理（当前平台：<b id="jkCurrentPlatformName">BOSS直聘</b>）</div>
+        <div class="jk-subnav" role="group" aria-label="平台管理下的黑名单子项">
+          <button type="button" class="jk-subnav-btn is-active" data-subtab="company">公司黑名单</button>
+          <button type="button" class="jk-subnav-btn" data-subtab="keyword">岗位名称关键字黑名单</button>
+          <button type="button" class="jk-subnav-btn" data-subtab="job">岗位黑名单</button>
+        </div>
+      </section>
     </div>
 
     <!-- 四个 Tab 保留原有结构/id/顺序，供实际内容面板切换使用；一级模块可见性由 JS 控制。 -->

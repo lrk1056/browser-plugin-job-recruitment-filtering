@@ -446,7 +446,7 @@ test('管理页：一级模块导航与二级黑名单子项层级', () => {
 
   assert.ok(js.includes('function switchModule('), 'JS 应支持一级模块切换');
   assert.ok(js.includes("body.setAttribute('data-module', currentModule)"), '应同步 body[data-module]');
-  assert.ok(css.includes('body[data-module="backup"] .jk-subnav'), '备份模块下应隐藏平台子导航');
+  assert.ok(css.includes('body[data-module="backup"] .jk-platform-layout'), '备份模块下应隐藏平台列表与子导航');
 });
 
 test('路由：module 参数优先，兼容旧 tab=backup', () => {
@@ -459,4 +459,30 @@ test('路由：module 参数优先，兼容旧 tab=backup', () => {
   const popupJs = read('src/popup/popup.js');
   assert.ok(popupJs.includes('?module=platform&platform='),
     'Popup 打开管理页应显式声明平台管理模块');
+});
+
+test('平台管理页方案 B：左侧平台列表选择平台，右侧为黑名单子项', () => {
+  const html = read('src/manage/manage.html');
+  const css = read('src/manage/manage.css');
+  const js = stripCommentsForIsolation(read('src/manage/manage.js'));
+
+  // Header 不再有平台切换组（只读徽标保留）
+  assert.ok(!/<div class="jk-platform-switch"/.test(html),
+    '平台选择不应再放在 Header 全局切换组');
+  assert.ok(html.includes('id="jkPlatformBadge"'), 'Header 应保留只读平台徽标');
+
+  // 平台列表位于平台管理模块内的左侧
+  assert.ok(html.includes('class="jk-platform-layout"'), '应有平台管理左右布局');
+  assert.ok(html.includes('class="jk-platform-list"'), '应有左侧平台列表');
+  assert.ok(html.indexOf('jk-platform-list') < html.indexOf('class="jk-subnav"'),
+    '平台列表应在黑名单子导航之前（左侧）');
+  ['boss', 'zhaopin', 'liepin'].forEach((key) => {
+    assert.ok(html.includes('id="jkPlatform' + key.charAt(0).toUpperCase() + key.slice(1) + '"'),
+      `左侧平台列表应含 ${key} 按钮`);
+  });
+
+  // 平台按钮仍绑定 switchPlatform，数据源隔离不变
+  assert.ok(js.includes("switchPlatform(button.getAttribute('data-platform'))"),
+    '左侧平台按钮应绑定平台切换');
+  assert.ok(css.includes('grid-template-columns: 210px 1fr'), '应为左侧列表 + 右侧内容两列布局');
 });

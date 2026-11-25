@@ -94,9 +94,14 @@
     if (badge) {
       badge.textContent = platform === 'zhaopin' ? '智联招聘' : (platform === 'liepin' ? '猎聘' : 'BOSS直聘');
     }
+    var platformLabel = platform === 'zhaopin' ? '智联招聘' : (platform === 'liepin' ? '猎聘' : 'BOSS直聘');
     var subName = $('jkSubnavPlatformName');
     if (subName) {
-      subName.textContent = platform === 'zhaopin' ? '智联招聘' : (platform === 'liepin' ? '猎聘' : 'BOSS直聘');
+      subName.textContent = '当前：' + platformLabel;
+    }
+    var currentName = $('jkCurrentPlatformName');
+    if (currentName) {
+      currentName.textContent = platformLabel;
     }
     ['jkPlatformBoss', 'jkPlatformZhaopin', 'jkPlatformLiepin'].forEach(function (id) {
       var button = $(id);

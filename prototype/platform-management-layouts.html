@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>平台管理页 · 布局方案原型</title>
+<style>
+  :root{
+    --ink:#1f2937;--muted:#6b7280;--line:#e5e7eb;--bg:#f4f6fb;--surface:#fff;
+    --primary:#2563eb;--primary-soft:#eff6ff;--radius:12px;
+    --boss:#16a34a;--boss-soft:#dcfce7;--zhaopin:#2563eb;--zhaopin-soft:#eff6ff;--liepin:#ea580c;--liepin-soft:#fff7ed;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;font-size:14px;line-height:1.6}
+  .wrap{max-width:1180px;margin:0 auto;padding:24px 24px 90px}
+  .hero{padding:26px 30px;border-radius:16px;background:linear-gradient(135deg,#1e3a8a,#2563eb 55%,#3b82f6);color:#fff}
+  .hero h1{margin:0 0 8px;font-size:23px}
+  .hero p{margin:0;font-size:13px;opacity:.88}
+  .hero .need{margin-top:16px;padding:10px 14px;border-radius:10px;background:rgba(255,255,255,.15);border:1px solid rgba(255,255,255,.3);font-size:12.5px}
+  .switcher{display:flex;flex-wrap:wrap;gap:10px;margin:20px 0 10px}
+  .switcher button{appearance:none;border:1px solid var(--line);border-radius:10px;padding:10px 16px;background:#fff;color:var(--ink);font:inherit;font-size:13px;cursor:pointer;transition:.15s;text-align:left}
+  .switcher button b{display:block;font-size:14px;margin-bottom:2px}
+  .switcher button span{font-size:11.5px;color:var(--muted)}
+  .switcher button.active{border-color:var(--primary);background:var(--primary-soft);box-shadow:0 0 0 2px rgba(37,99,235,.1)}
+  .switcher button.active b{color:var(--primary)}
+  .desc{margin:10px 0 24px;padding:14px 18px;border:1px solid var(--line);border-left:4px solid var(--primary);border-radius:10px;background:#fff;font-size:13px}
+  .desc b{color:var(--primary)}
+  .stage{border:1px solid var(--line);border-radius:14px;background:#fff;overflow:hidden;box-shadow:0 10px 30px rgba(15,23,42,.07)}
+  .browserbar{display:flex;align-items:center;gap:8px;padding:10px 16px;background:#f8fafc;border-bottom:1px solid var(--line);font-size:11.5px;color:var(--muted)}
+  .browserbar .dots i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px}
+  .url{flex:1;padding:5px 10px;border:1px solid var(--line);border-radius:6px;background:#fff;font-family:ui-monospace,Menlo,monospace;font-size:11px}
+  .page{padding:20px}
+  .topnav{display:flex;gap:8px;margin-bottom:16px;padding-bottom:12px;border-bottom:1px solid var(--line)}
+  .topnav span{padding:7px 14px;border-radius:8px;font-size:12.5px;color:var(--muted)}
+  .topnav span.on{background:var(--primary-soft);color:var(--primary);font-weight:600}
+  .crumb{font-size:11.5px;color:var(--muted);margin-bottom:12px}
+  .crumb b{color:var(--ink)}
+  .crumb a{cursor:pointer;color:var(--primary);text-decoration:none}
+  .grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+  .pcard{border:1px solid var(--line);border-radius:12px;padding:18px;cursor:pointer;transition:.18s;background:#fff}
+  .pcard:hover{transform:translateY(-2px);box-shadow:0 8px 20px rgba(15,23,42,.08)}
+  .pcard .ph{display:flex;align-items:center;gap:10px;font-weight:600;font-size:15px;margin-bottom:8px}
+  .pdot{width:12px;height:12px;border-radius:50%;display:inline-block}
+  .pdot.boss{background:var(--boss)}.pdot.zhaopin{background:var(--zhaopin)}.pdot.liepin{background:var(--liepin)}
+  .pcard .stat{display:flex;gap:14px;font-size:11.5px;color:var(--muted);margin-bottom:12px}
+  .pcard .stat b{display:block;color:var(--ink);font-size:17px}
+  .pcard .go{font-size:12px;color:var(--primary);font-weight:600}
+  .layout{display:grid;grid-template-columns:210px 1fr;gap:16px;min-height:340px}
+  .side{border:1px solid var(--line);border-radius:12px;padding:10px;background:#fafbff}
+  .side .st{font-size:11.5px;color:var(--muted);padding:6px 10px 10px}
+  .side button{display:block;width:100%;text-align:left;border:1px solid transparent;background:transparent;border-radius:9px;padding:10px 12px;margin-bottom:4px;font:inherit;font-size:13px;color:var(--ink);cursor:pointer}
+  .side button:hover{background:#fff}
+  .side button.on{background:#fff;border-color:var(--line);font-weight:600;box-shadow:0 1px 3px rgba(15,23,42,.06)}
+  .side button .mini{font-size:10.5px;color:var(--muted);font-weight:400;display:block}
+  .content{border:1px solid var(--line);border-radius:12px;padding:14px;min-width:0}
+  .ctitle{display:flex;align-items:center;gap:8px;font-weight:600;font-size:14px;margin-bottom:12px;padding-bottom:10px;border-bottom:1px solid var(--line)}
+  .subtabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px}
+  .subtabs button{border:1px solid var(--line);background:#fff;border-radius:999px;padding:6px 14px;font:inherit;font-size:12px;cursor:pointer;color:var(--muted)}
+  .subtabs button.on{border-color:var(--primary);background:var(--primary-soft);color:var(--primary);font-weight:600}
+  .ptabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin-bottom:14px}
+  .ptabs button{border:0;background:transparent;padding:9px 14px;font:inherit;font-size:12.5px;cursor:pointer;color:var(--muted);border-bottom:2px solid transparent}
+  .ptabs button.on{border-bottom-color:var(--primary);color:var(--primary);font-weight:600}
+  .ptabs .dot{width:8px;height:8px;border-radius:50%;display:inline-block;margin-right:6px}
+  .seg{display:inline-flex;padding:3px;border:1px solid var(--line);border-radius:999px;background:#f8fafc;margin-bottom:12px}
+  .seg button{border:0;background:transparent;border-radius:999px;padding:6px 14px;font:inherit;font-size:12px;cursor:pointer;color:var(--muted)}
+  .seg button.on{background:#fff;color:var(--primary);font-weight:600;box-shadow:0 1px 3px rgba(15,23,42,.1)}
+  .tablewrap{border:1px solid var(--line);border-radius:9px;overflow:hidden}
+  table{width:100%;border-collapse:collapse;font-size:12px}
+  th,td{padding:9px 10px;text-align:left;border-bottom:1px solid var(--line)}
+  th{background:#f8fafc;color:var(--muted);font-weight:600}
+  tr:last-child td{border-bottom:0}
+  .badge{padding:2px 8px;border-radius:999px;font-size:10.5px;background:#f1f5f9;color:#475569}
+  .back{font-size:12px;color:var(--primary);cursor:pointer;border:0;background:transparent;padding:0;margin-bottom:12px;font-family:inherit}
+  .note{font-size:12px;color:var(--muted);margin:8px 0 0}
+  .compare{margin-top:40px}
+  .optgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px}
+  .optcard{border:1px solid var(--line);border-radius:12px;padding:16px;background:#fff}
+  .optcard h4{margin:0 0 8px;font-size:14px}
+  .optcard p{margin:0 0 8px;font-size:12.5px;color:var(--muted)}
+  .optcard .pro{color:#15803d;font-size:11.5px}.optcard .con{color:#b45309;font-size:11.5px}
+  .ask{margin-top:30px;padding:18px 20px;border:1px solid var(--line);border-left:4px solid #f59e0b;border-radius:12px;background:#fffbeb;font-size:13px}
+  .ask ol{margin:8px 0 0;padding-left:20px}.ask li{margin:6px 0}
+  h2{font-size:18px;margin:36px 0 12px}
+  @media(max-width:820px){.grid3{grid-template-columns:1fr}.layout{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="hero">
+    <h1>平台管理页 · 布局方案原型</h1>
+    <p>核心诉求：平台选择在「平台管理」页面**内部**完成，而不是"先选平台、再进入管理页"的全局上下文模式。</p>
+    <div class="need">当前形态：平台切换放在管理页顶部全局 Header，用户先切平台才看到管理内容。原型要改成：进入「平台管理」模块后，在该模块内选平台 → 再看该平台的三个黑名单子项。</div>
+  </div>
+
+  <div class="switcher" id="switcher"></div>
+  <div class="desc" id="desc"></div>
+
+  <div class="stage">
+    <div class="browserbar">
+      <div class="dots"><i style="background:#ef4444"></i><i style="background:#f59e0b"></i><i style="background:#22c55e"></i></div>
+      <div class="url" id="urlBar">chrome-extension://…/manage.html?module=platform</div>
+      <span>预览</span>
+    </div>
+    <div class="page" id="preview"></div>
+  </div>
+
+  <h2>方案对比</h2>
+  <div class="optgrid">
+    <div class="optcard"><h4>A · 平台卡片入口</h4><p>进入平台管理先看到三张平台卡片（含条数统计），点卡片进入该平台的管理视图，面包屑可返回。</p><p class="pro">✓ 层级最清晰，平台是明确的"入口"</p><p class="con">✗ 每次切平台多一步返回</p></div>
+    <div class="optcard"><h4>B · 左侧平台列表</h4><p>平台管理页左侧固定平台列表，右侧显示该平台黑名单子 Tab，同屏切换。</p><p class="pro">✓ 切换平台最快，结构像设置页</p><p class="con">✗ 窄屏下需要折叠侧栏</p></div>
+    <div class="optcard"><h4>C · 内嵌分段选择器</h4><p>平台管理内容区顶部一个平台分段控件，下面直接是三个黑名单子 Tab。改动最小。</p><p class="pro">✓ 与现有交互最接近，改造成本低</p><p class="con">✗ 平台与黑名单仍显"平铺"，层级感弱</p></div>
+    <div class="optcard"><h4>D · 平台 Tab 嵌套子 Tab</h4><p>平台管理页顶部三个平台 Tab，每个平台 Tab 内再放公司/关键词/岗位子 Tab。</p><p class="pro">✓ 两级 Tab 语义直观</p><p class="con">✗ 双层 Tab 视觉较乱，窄屏易换行</p></div>
+  </div>
+
+  <div class="ask">
+    <b>请你确认：</b>
+    <ol>
+      <li>选择哪个方案（A / B / C / D）？</li>
+      <li>是否保留全局 Header 里的平台徽标（只显示当前平台，不再可点击切换）？</li>
+      <li>路由是否统一为 <code>?module=platform&amp;platform=xxx&amp;tab=xxx</code>，旧参数继续兼容？</li>
+      <li>选平台后是否要记住上次平台（再次进入平台管理直接落到该平台）？</li>
+    </ol>
+  </div>
+</div>
+
+<script>
+(function(){
+  'use strict';
+  var PLATFORMS=[
+    {key:'boss',name:'BOSS直聘',color:'#16a34a',soft:'#dcfce7',counts:{company:12,keyword:3,job:8}},
+    {key:'zhaopin',name:'智联招聘',color:'#2563eb',soft:'#eff6ff',counts:{company:5,keyword:3,job:2}},
+    {key:'liepin',name:'猎聘',color:'#ea580c',soft:'#fff7ed',counts:{company:7,keyword:3,job:4}}
+  ];
+  var SUBS=[{key:'company',name:'公司黑名单'},{key:'keyword',name:'岗位名称关键字黑名单'},{key:'job',name:'岗位黑名单'}];
+  var SCHEMES=[
+    {key:'A',title:'方案 A · 平台卡片入口',desc:'<b>平台选择在平台管理页内完成：</b>进入模块先看到三张平台卡片（带各平台黑名单条数），点击某张卡片进入该平台的管理视图；面包屑「平台管理 › 某平台 › 子项」可返回。全局 Header 不再有平台切换按钮，只保留只读徽标。',url:'?module=platform（进入）→ ?module=platform&platform=boss&tab=company（选中后）'},
+    {key:'B',title:'方案 B · 左侧平台列表',desc:'<b>平台选择在平台管理页内完成：</b>左侧固定平台列表（BOSS/智联/猎聘，各带条数），点选后在右侧同屏显示该平台的三个黑名单子 Tab。平台与内容同屏，切换最快。',url:'?module=platform&platform=boss&tab=company'},
+    {key:'C',title:'方案 C · 内嵌分段选择器',desc:'<b>平台选择在平台管理页内完成：</b>内容区顶部放一个平台分段控件（仅此模块可见），下方接三个黑名单子 Tab。是现有结构改造量最小的方案；备份与恢复模块不出现平台选择器。',url:'?module=platform&platform=boss&tab=company'},
+    {key:'D',title:'方案 D · 平台 Tab 嵌套子 Tab',desc:'<b>平台选择在平台管理页内完成：</b>顶部三个平台 Tab（带主题色圆点），每个平台 Tab 内再嵌套公司/关键词/岗位子 Tab。两级 Tab 语义清晰但视觉较密。',url:'?module=platform&platform=boss&tab=company'}
+  ];
+  var state={scheme:'A',platform:null,sub:'company'};
+  var $=function(id){return document.getElementById(id)};
+
+  function pOf(key){return PLATFORMS.filter(function(p){return p.key===key})[0]}
+  function renderSwitcher(){
+    $('switcher').innerHTML=SCHEMES.map(function(s){
+      return '<button type="button" data-s="'+s.key+'" class="'+(state.scheme===s.key?'active':'')+'">'+
+        '<b>'+s.title+'</b><span>'+s.desc.replace(/<[^>]+>/g,'').slice(0,42)+'…</span></button>';
+    }).join('');
+    Array.prototype.forEach.call($('switcher').querySelectorAll('button'),function(b){
+      b.addEventListener('click',function(){state.scheme=b.getAttribute('data-s');state.platform=null;renderAll()});
+    });
+  }
+  function renderDesc(){
+    var s=SCHEMES.filter(function(x){return x.key===state.scheme})[0];
+    $('desc').innerHTML=s.desc+'<div class="note">路由：<code>'+s.url+'</code></div>';
+    $('urlBar').textContent='chrome-extension://…/manage.html'+s.url.split('（')[0];
+  }
+  function topnav(){
+    return '<div class="topnav"><span class="on">平台管理</span><span>备份与恢复（一级模块，平级）</span></div>';
+  }
+  function table(p){
+    var rows=[
+      ['示例科技有限公司','manual','2026-11-20'],
+      ['星辰网络技术','manual','2026-11-18'],
+      ['云启信息技术','manual','2026-11-15']
+    ];
+    return '<div class="tablewrap"><table><thead><tr><th>'+SUBS.filter(function(s){return s.key===state.sub})[0].name+'</th><th>来源</th><th>加入时间</th><th>操作</th></tr></thead><tbody>'+
+      rows.map(function(r,i){return '<tr><td>'+(i===0&&p.key==='liepin'?'猎聘专属公司':r[0])+'</td><td>'+r[1]+'</td><td>'+r[2]+'</td><td><span class="badge">删除</span></td></tr>'}).join('')+
+      '</tbody></table></div>';
+  }
+  function subtabs(){
+    return '<div class="subtabs">'+SUBS.map(function(s){
+      return '<button type="button" data-sub="'+s.key+'" class="'+(state.sub===s.key?'on':'')+'">'+s.name+'</button>';
+    }).join('')+'</div>';
+  }
+  function bindSubs(){
+    Array.prototype.forEach.call($('preview').querySelectorAll('[data-sub]'),function(b){
+      b.addEventListener('click',function(){state.sub=b.getAttribute('data-sub');renderAll()});
+    });
+  }
+  function crumb(){
+    var p=pOf(state.platform);
+    return '<div class="crumb"><a data-back>平台管理</a> › <b>'+p.name+'</b> › '+SUBS.filter(function(s){return s.key===state.sub})[0].name+'</div>';
+  }
+  function bindBack(){
+    var a=$('preview').querySelector('[data-back]');
+    if(a)a.addEventListener('click',function(){state.platform=null;state.sub='company';renderAll()});
+  }
+  function ctitle(p){
+    return '<div class="ctitle"><i class="pdot '+p.key+'"></i>'+p.name+' · 黑名单管理</div>';
+  }
+
+  function renderA(){
+    var p=state.platform?pOf(state.platform):null;
+    var html=topnav();
+    if(!p){
+      html+='<div class="crumb">平台管理 › <b>选择平台</b></div>'+
+        '<p class="note">请选择一个平台，进入该平台的黑名单管理（数据互相隔离）。</p>'+
+        '<div class="grid3">'+PLATFORMS.map(function(x){
+          return '<div class="pcard" data-p="'+x.key+'"><div class="ph"><i class="pdot '+x.key+'"></i>'+x.name+'</div>'+
+            '<div class="stat"><span>公司<b>'+x.counts.company+'</b></span><span>关键词<b>'+x.counts.keyword+'</b></span><span>岗位<b>'+x.counts.job+'</b></span></div>'+
+            '<div class="go">进入管理 →</div></div>';
+        }).join('')+'</div>';
+    }else{
+      html+=crumb()+ctitle(p)+subtabs()+table(p);
+    }
+    $('preview').innerHTML=html;
+    Array.prototype.forEach.call($('preview').querySelectorAll('[data-p]'),function(el){
+      el.addEventListener('click',function(){state.platform=el.getAttribute('data-p');state.sub='company';renderAll()});
+    });
+    bindSubs();bindBack();
+  }
+
+  function renderB(){
+    var p=pOf(state.platform||'boss');
+    $('preview').innerHTML=topnav()+
+      '<div class="crumb">平台管理 › <b>'+p.name+'</b></div>'+
+      '<div class="layout"><div class="side"><div class="st">选择平台</div>'+
+      PLATFORMS.map(function(x){
+        return '<button type="button" data-p="'+x.key+'" class="'+(state.platform==null&&x.key==='boss'||state.platform===x.key?'on':'')+'">'+
+          '<i class="pdot '+x.key+'"></i> '+x.name+'<span class="mini">公司 '+x.counts.company+' · 岗位 '+x.counts.job+'</span></button>';
+      }).join('')+'</div><div class="content">'+ctitle(p)+subtabs()+table(p)+'</div></div>';
+    Array.prototype.forEach.call($('preview').querySelectorAll('[data-p]'),function(el){
+      el.addEventListener('click',function(){state.platform=el.getAttribute('data-p');renderAll()});
+    });
+    bindSubs();
+  }
+
+  function renderC(){
+    var p=pOf(state.platform||'boss');
+    $('preview').innerHTML=topnav()+
+      '<div class="ctitle">平台管理 · 黑名单管理</div>'+
+      '<div class="seg">'+PLATFORMS.map(function(x){
+        return '<button type="button" data-p="'+x.key+'" class="'+(state.platform==null&&x.key==='boss'||state.platform===x.key?'on':'')+'">'+x.name+'</button>';
+      }).join('')+'</div>'+subtabs()+table(p);
+    Array.prototype.forEach.call($('preview').querySelectorAll('[data-p]'),function(el){
+      el.addEventListener('click',function(){state.platform=el.getAttribute('data-p');renderAll()});
+    });
+    bindSubs();
+  }
+
+  function renderD(){
+    var p=pOf(state.platform||'boss');
+    $('preview').innerHTML=topnav()+
+      '<div class="ptabs">'+PLATFORMS.map(function(x){
+        return '<button type="button" data-p="'+x.key+'" class="'+(state.platform==null&&x.key==='boss'||state.platform===x.key?'on':'')+'"><i class="dot '+x.key+'"></i>'+x.name+'</button>';
+      }).join('')+'</div>'+
+      '<div class="content" style="border:0;padding:0">'+subtabs()+table(p)+'</div>';
+    Array.prototype.forEach.call($('preview').querySelectorAll('[data-p]'),function(el){
+      el.addEventListener('click',function(){state.platform=el.getAttribute('data-p');renderAll()});
+    });
+    bindSubs();
+  }
+
+  function renderAll(){
+    renderSwitcher();renderDesc();
+    ({A:renderA,B:renderB,C:renderC,D:renderD})[state.scheme]();
+  }
+  renderAll();
+})();
+</script>
+</body>
+</html>

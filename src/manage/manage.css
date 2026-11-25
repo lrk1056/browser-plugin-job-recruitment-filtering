@@ -680,40 +680,100 @@ body {
   .jk-page-info {
     margin-right: 0;
   }
+
+  .jk-platform-layout { grid-template-columns: 1fr; }
+  .jk-platform-list { position: static; }
 }
 
-/* 平台分段切换：标题栏常驻，切换只换数据桶，不改变内容 Tab 结构 */
-.jk-platform-switch {
-  display: inline-flex;
-  gap: 2px;
-  padding: 3px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.18);
-  border: 1px solid rgba(255, 255, 255, 0.32);
+/* ── 平台管理：左侧平台列表（平台选择在此完成）+ 右侧黑名单内容 ────── */
+.jk-platform-layout {
+  display: grid;
+  grid-template-columns: 210px 1fr;
+  gap: 16px;
+  margin: 0 0 12px;
+  align-items: start;
 }
 
-.jk-platform-btn {
-  appearance: none;
-  border: 0;
-  cursor: pointer;
-  font-family: inherit;
+.jk-platform-list {
+  border: 1px solid var(--jk-border);
+  border-radius: 12px;
+  padding: 10px;
+  background: #fafbff;
+  position: sticky;
+  top: 12px;
+}
+
+.jk-platform-list-title {
+  padding: 6px 10px 10px;
   font-size: 12px;
-  padding: 6px 16px;
-  border-radius: 999px;
-  background: transparent;
-  color: rgba(255, 255, 255, 0.88);
-  transition: background 0.15s, color 0.15s;
-}
-
-.jk-platform-btn:hover {
-  background: rgba(255, 255, 255, 0.16);
-}
-
-.jk-platform-btn.is-active {
-  background: #ffffff;
-  color: var(--jk-primary);
   font-weight: 600;
-  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.14);
+  color: var(--jk-text);
+}
+
+.jk-platform-list-title span {
+  display: block;
+  margin-top: 2px;
+  font-size: 11px;
+  font-weight: 400;
+  color: var(--jk-muted);
+}
+
+/* 平台选择按钮：沿用 jk-platform-btn id 绑定，改为纵向列表项外观 */
+.jk-platform-list .jk-platform-btn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  text-align: left;
+  padding: 10px;
+  margin-bottom: 4px;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--jk-text);
+  font-size: 13px;
+}
+
+.jk-platform-list .jk-platform-btn small {
+  display: block;
+  margin-left: auto;
+  font-size: 10.5px;
+  color: var(--jk-muted);
+}
+
+.jk-platform-list .jk-platform-btn:hover { background: #ffffff; }
+
+.jk-platform-list .jk-platform-btn.is-active {
+  background: #ffffff;
+  border-color: var(--jk-primary-border);
+  color: var(--jk-primary-text);
+  font-weight: 600;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06);
+}
+
+.jk-platform-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  flex: 0 0 auto;
+}
+.jk-dot-boss { background: #16a34a; }
+.jk-dot-zhaopin { background: #2563eb; }
+.jk-dot-liepin { background: #ea580c; }
+
+.jk-platform-content {
+  border: 1px solid var(--jk-border);
+  border-left: 3px solid var(--jk-primary);
+  border-radius: 12px;
+  padding: 12px 14px;
+  background: var(--jk-primary-soft);
+}
+
+.jk-platform-content > .jk-subnav {
+  margin: 8px 0 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
 }
 
 .jk-platform-badge {
@@ -779,7 +839,7 @@ body {
 }
 
 /* 备份模块激活时隐藏平台子导航（备份是平级一级模块，不隶属平台） */
-body[data-module="backup"] .jk-subnav { display: none; }
+body[data-module="backup"] .jk-platform-layout { display: none; }
 
 .jk-subnav-label {
   margin-right: 6px;
