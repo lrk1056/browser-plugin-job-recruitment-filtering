@@ -57,28 +57,6 @@ function reset(raw) {
   if (raw) store.data[storage.STORAGE_KEY] = raw;
 }
 
-test('v1 老数据迁移：整体进入 boss 桶，zhaopin 从干净默认开始', async () => {
-  reset({
-    version: 1,
-    settings: { minSalaryK: 9, enabled: false },
-    companies: [{ name: '老公司', reason: 'manual' }],
-    jobs: [{ key: 'old:1', company: '老公司', title: '旧岗位', salaryText: '15-20K' }],
-    keywords: ['外包']
-  });
-  const boss = await storage.getAllData('boss');
-  assert.equal(boss.settings.minSalaryK, 9, '老阈值迁移到 boss');
-  assert.equal(boss.settings.enabled, false, '老开关迁移到 boss');
-  assert.deepEqual(boss.companies.map((x) => x.name), ['老公司']);
-  assert.equal(boss.jobs[0].salaryText, '15-20K');
-  assert.deepEqual(boss.keywords, ['外包']);
-  assert.equal(boss.companies[0].platform, 'boss', '记录补平台标识');
-
-  const zhaopin = await storage.getAllData('zhaopin');
-  assert.equal(zhaopin.companies.length, 0, '智联不应看到 BOSS 老数据');
-  assert.equal(zhaopin.jobs.length, 0);
-  assert.equal(zhaopin.settings.minSalaryK, 5, '智联用默认阈值');
-  assert.equal(zhaopin.settings.enabled, true, '智联用默认开关');
-});
 
 test('公司 / 岗位 / 关键词按平台写入与读取完全隔离', async () => {
   reset();
@@ -522,7 +500,6 @@ test('维度矩阵备份：构建与校验（含 keywords，空数组保留）',
   var d = await storage.getAllData('boss');
   var backup = storage.buildDimensionBackup('boss', 'keywords', d);
   assert.equal(backup.format, storage.MATRIX_FORMAT);
-  assert.equal(backup.version, 2);
   assert.equal(backup.platform, 'boss');
   assert.equal(backup.kind, 'keywords');
   assert.deepEqual(backup.keywords, ['外包', '外派', '培训']);
@@ -582,12 +559,9 @@ test('格式校验前置：类型不匹配 / 版本错误 / 旧 v1 文件都明�
   assert.equal(r1.ok, false); assert.ok(r1.reason.includes('不匹配'));
   var r2 = storage.validateBackupFile(matrix, storage.FULL_FORMAT);
   assert.equal(r2.ok, false); assert.ok(r2.reason.includes('不匹配'));
-  var v = JSON.parse(JSON.stringify(full)); v.version = 99;
-  var r3 = storage.validateBackupFile(v, storage.FULL_FORMAT);
-  assert.equal(r3.ok, false); assert.ok(r3.reason.includes('版本'));
-  var old = { version: 1, companies: [], jobs: [] };
+  var old = { companies: [], jobs: [] };
   var r4 = storage.validateBackupFile(old, storage.FULL_FORMAT);
-  assert.equal(r4.ok, false); assert.ok(r4.reason.includes('旧版'));
+  assert.equal(r4.ok, false); assert.ok(r4.reason.includes('无法识别'));
 });
 
 test('备份页：仅保留全局一键备份/恢复，矩阵已移除，校验前置仍在', () => {

@@ -68,7 +68,7 @@ test('createDefaultData：每次返回独立深拷贝', () => {
 test('sanitizeSettings：合法值与非法值回退', () => {
   assert.deepEqual(
     storage.sanitizeSettings({ minSalaryK: 30, enabled: false }),
-    { version: 1, minSalaryK: 30, enabled: false }
+    { minSalaryK: 30, enabled: false }
   );
   assert.equal(storage.sanitizeSettings({ minSalaryK: -1 }).minSalaryK, 5);
   assert.equal(storage.sanitizeSettings({ minSalaryK: 2000 }).minSalaryK, 5);
@@ -133,9 +133,14 @@ test('异步 setSettings：局部更新不重置其他字段，非法值回退',
 test('异步 getAllData：读取时统一规范化脏数据', async () => {
   reset();
   store.data[storage.STORAGE_KEY] = {
-    settings: { minSalaryK: 9999 },
-    companies: [{ name: '腾讯' }, { name: '腾讯' }],
-    jobs: [{ key: 'jobId:a' }, { key: 'jobId:a' }]
+    platformSettings: { boss: { minSalaryK: 9999, enabled: true } },
+    platforms: {
+      boss: {
+        companies: [{ name: '腾讯' }, { name: '腾讯' }],
+        jobs: [{ key: 'jobId:a' }, { key: 'jobId:a' }],
+        keywords: ['外包']
+      }
+    }
   };
   const data = await storage.getAllData();
   assert.equal(data.settings.minSalaryK, 5, '越界阈值被规范化');

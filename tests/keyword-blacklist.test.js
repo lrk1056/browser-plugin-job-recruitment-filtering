@@ -122,20 +122,21 @@ test('B1：createDefaultData 返回默认副本，两次调用不共享引用', 
   assert.notEqual(a.keywords, b.keywords, '两次调用必须给出不同数组引用');
   a.keywords.push('污染');
   assert.deepEqual(b.keywords, ['外包', '外派', '培训']);
-  assert.deepEqual(realStorage.DEFAULT_SETTINGS, { version: 1, minSalaryK: 5, enabled: true });
+  assert.deepEqual(realStorage.DEFAULT_SETTINGS, { minSalaryK: 5, enabled: true });
   assert.deepEqual(a.companies, []);
   assert.deepEqual(a.jobs, []);
 });
 
 test('B2：normalizeData 升级兼容——脏值补默认，数组（含 []）绝不回填', () => {
   ['外包', '外派', '培训'].forEach(() => {}); // 保持断言文案清晰
-  [undefined, null, {}, { keywords: 'bad' }, { keywords: 123 }, { keywords: {} }].forEach((raw) => {
+  const withKeywords = (v) => ({ platforms: { boss: { keywords: v, companies: [], jobs: [] } } });
+  [undefined, null, {}, withKeywords('bad'), withKeywords(123), withKeywords({})].forEach((raw) => {
     assert.deepEqual(realStorage.normalizeData(raw).keywords, ['外包', '外派', '培训'],
       'undefined / 非数组脏值应补默认副本');
   });
-  assert.deepEqual(realStorage.normalizeData({ keywords: [] }).keywords, [],
+  assert.deepEqual(realStorage.normalizeData(withKeywords([])).keywords, [],
     '用户主动清空的 [] 必须保持空数组，绝不能回填默认');
-  assert.deepEqual(realStorage.normalizeData({ keywords: ['测试', ' 测试 ', ''] }).keywords, ['测试']);
+  assert.deepEqual(realStorage.normalizeData(withKeywords(['测试', ' 测试 ', ''])).keywords, ['测试']);
   const first = realStorage.normalizeData({}).keywords;
   const second = realStorage.normalizeData({}).keywords;
   assert.notEqual(first, second, '两次补默认必须是独立副本');

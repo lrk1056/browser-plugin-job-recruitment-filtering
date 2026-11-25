@@ -208,8 +208,8 @@ test('删干净：README 无卸载向导/三类/settings.json 描述，保留 MV
   });
   const section6 = r.slice(r.indexOf('### 6. 卸载与备份建议'), r.indexOf('## JSON 数据格式'));
   assert.ok(section6.includes('卸载前请手动备份'), '第 6 节应给出卸载前手动导出备份的提醒');
-  assert.ok(section6.includes('一键备份全部') && section6.includes('v2 总备份'),
-    '第 6 节应指向 v2 一键备份');
+  assert.ok(section6.includes('一键备份全部') && section6.includes('总备份文件'),
+    '第 6 节应指向一键备份');
   assert.ok(!/```json[\s\S]*?settings[\s\S]*?```/.test(r.slice(r.indexOf('## JSON 数据格式'), r.indexOf('## 目录结构'))),
     'JSON 数据格式章节不应再有 settings.json 导出示例');
 });

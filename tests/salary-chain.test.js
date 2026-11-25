@@ -98,7 +98,7 @@ test('storage.addJob：info.salaryText 落库到 chrome.storage.local', async ()
     'manual'
   );
   assert.equal(entry.salaryText, '20-50k', '返回值携带薪资');
-  const persisted = store.data[storage.STORAGE_KEY].jobs[0];
+  const persisted = store.data[storage.STORAGE_KEY].platforms.boss.jobs[0];
   assert.equal(persisted.salaryText, '20-50k', '存储空间中确实写入薪资');
   assert.equal(persisted.key, 'jobId:abc');
 });
@@ -113,9 +113,8 @@ test('storage.addJob：无薪资的 info 落库为空串，记录仍存在', asy
 test('storage.normalizeData / getAllData：读取旧数据时补齐 salaryText 且不丢弃记录', async () => {
   reset();
   store.data[storage.STORAGE_KEY] = {
-    settings: { minSalaryK: 20, enabled: true },
-    companies: [],
-    jobs: [{ key: 'legacy', company: 'A', title: 'B' }]
+    platformSettings: { boss: { minSalaryK: 20, enabled: true } },
+    platforms: { boss: { companies: [], jobs: [{ key: 'legacy', company: 'A', title: 'B' }], keywords: ['外包'] } }
   };
   const data = await storage.getAllData();
   assert.equal(data.jobs.length, 1);

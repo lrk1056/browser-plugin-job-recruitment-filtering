@@ -808,7 +808,7 @@
   var PLATFORM_LABELS = { boss: 'BOSS直聘', zhaopin: '智联招聘', liepin: '猎聘' };
   var FULL_FORMAT = (storageApi && storageApi.FULL_FORMAT) || 'job-filter-unified-backup';
 
-  /** 是否具备 v2 集中备份 API（老测试 mock 可能没有）。 */
+  /** 是否具备集中备份 API（老测试 mock 可能没有）。 */
   function hasV2Backup() {
     return storageApi && typeof storageApi.buildFullBackup === 'function' &&
       typeof storageApi.validateBackupFile === 'function' &&
@@ -877,7 +877,7 @@
         showValidation(validationId, false, check.reason, check.hint);
         return null;
       }
-      showValidation(validationId, true, null, null, '校验通过：' + (check.format === FULL_FORMAT ? '一键总备份' : '维度矩阵备份') + ' v2，可以执行' + (expectedFormat === FULL_FORMAT ? '恢复' : '导入') + '。');
+      showValidation(validationId, true, null, null, '校验通过：' + (check.format === FULL_FORMAT ? '一键总备份' : '维度矩阵备份') + '，可以执行' + (expectedFormat === FULL_FORMAT ? '恢复' : '导入') + '。');
       return { raw: raw, check: check };
     });
   }
@@ -1163,7 +1163,7 @@
           if (!res) { return; }
           var check = res.check;
           var platforms = check.platforms || BACKUP_PLATFORMS;
-          var body = '<div>文件：<b>' + escapeHtml(file.name) + '</b>（v' + Number(res.raw.version) + '）</div>' +
+          var body = '<div>文件：<b>' + escapeHtml(file.name) + '</b></div>' +
             '<div>包含平台：' + platforms.map(function (k) { return PLATFORM_LABELS[k] || k; }).join(' / ') + '</div>' +
             '<div>将恢复到：<b>全部三个平台</b>（重复项跳过，不覆盖本地）</div>' +
             '<div class="warn">重要：只合并去重，不会删除或覆盖本地已有记录；空关键词数组不会清空本地关键词。</div>';

@@ -1,10 +1,9 @@
 /**
  * chrome.storage 读写封装（除 chrome API 调用外，数据结构处理均为纯函数）。
  *
- * ── v2 存储结构（按平台隔离）─────────────────────────────────────────────
+ * ── 存储结构（按平台隔离）───────────────────────────────────────────────
  * {
  *   settings: {
- *     version: 2,
  *     platforms: {
  *       boss:     { minSalaryK: 5, enabled: true },
  *       zhaopin:  { minSalaryK: 5, enabled: true },
@@ -19,17 +18,13 @@
  *   lastPlatform: 'boss'
  * }
  *
- * ── v1 兼容 ────────────────────────────────────────────────────────────
- * 老数据（单一 companies/jobs/keywords/settings）在首次读取时整体迁入 boss 桶，
- * 记录补 platform:'boss'，设置复制为两个平台各一份；一次写回，绝不丢历史数据。
- *
  * ── 对外 API 兼容策略 ───────────────────────────────────────────────────
  * 所有老方法（getAllData / addCompany / setSettings ...）保留原名与参数顺序，
  * 末尾新增可选 platform 参数（省略时取 DEFAULT_PLATFORM），返回值形状不变。
  * getAllData(platform) 返回「扁平投影」：{settings, companies, jobs, keywords}，
  * 其中 settings 是该平台的设置，列表是该平台的列表——老调用方零改动即可继续工作。
  *
- * keywords 为字符串数组，不参与导入导出；用户主动清空为 [] 时必须保持空数组。
+ * keywords 为字符串数组，按平台独立存储；用户主动清空为 [] 时必须保持空数组。
  *
  * UMD 风格：浏览器经典脚本挂载到 globalThis.BossFilterCore.storage，
  * Node 环境下 require('./storage.js') 可测试其中的纯函数。
@@ -38,8 +33,7 @@
   'use strict';
 
   var STORAGE_KEY = 'bossFilterData';
-  var DEFAULT_SETTINGS = { version: 1, minSalaryK: 5, enabled: true };
-  var SCHEMA_VERSION = 2;
+  var DEFAULT_SETTINGS = { minSalaryK: 5, enabled: true };
 
   // 优先复用全局核心模块；Node 单测环境下退化为 require。
   var blacklistApi = null;
@@ -95,7 +89,7 @@
   function createDefaultData(platform) {
     var key = normalizePlatform(platform);
     return {
-      settings: Object.assign({ version: DEFAULT_SETTINGS.version }, sanitizeSettings(null), { platform: key }),
+      settings: Object.assign(sanitizeSettings(null), { platform: key }),
       companies: [],
       jobs: [],
       keywords: blacklistApi.sanitizeKeywords(blacklistApi.DEFAULT_TITLE_KEYWORDS)
@@ -105,13 +99,12 @@
   /**
    * 清洗配置：阈值限定 0~1000，非法值回退默认。
    * @param {*} raw 原始配置
-   * @returns {{version: number, minSalaryK: number, enabled: boolean}} 合法配置
+   * @returns {{minSalaryK: number, enabled: boolean}} 合法配置
    */
   function sanitizeSettings(raw) {
     var data = raw && typeof raw === 'object' ? raw : {};
     var min = Number(data.minSalaryK);
     return {
-      version: 1,
       minSalaryK: Number.isFinite(min) && min >= 0 && min <= 1000 ? min : DEFAULT_SETTINGS.minSalaryK,
       enabled: typeof data.enabled === 'boolean' ? data.enabled : DEFAULT_SETTINGS.enabled
     };
@@ -163,50 +156,25 @@
   }
 
   /**
-   * 规范化整份存储：v1 → v2 迁移在此完成（纯函数，不写 storage）。
-   * 判定依据：raw 无 platforms 字段即视为 v1，整体迁入 boss 桶。
+   * 规范化整份存储（纯函数，不写 storage）。
+   * 只接受当前结构：{platformSettings, platforms, lastPlatform}；
+   * 其它形态一律视为全新数据，初始化为各平台默认桶。
    * @param {*} raw 原始存储值
-   * @returns {object} v2 规范化存储对象
+   * @returns {object} 规范化存储对象
    */
   function normalizeStore(raw) {
     var data = raw && typeof raw === 'object' ? raw : {};
-    var isV2 = data.platforms && typeof data.platforms === 'object' && !Array.isArray(data.platforms);
-
-    // 按 SUPPORTED 动态生成平台桶，新增平台（如 liepin）只需登记到 SUPPORTED。
+    // 按 SUPPORTED 动态生成平台桶，新增平台只需登记到 SUPPORTED。
     var settingsMap = {};
     var buckets = {};
-    var sourceSettings;
+    var rawSettings = data.platformSettings && typeof data.platformSettings === 'object'
+      ? data.platformSettings : {};
     SUPPORTED.forEach(function (key) {
-      settingsMap[key] = null;
-      buckets[key] = null;
+      settingsMap[key] = normalizePlatformSettings(rawSettings[key]);
+      buckets[key] = normalizeBucket(data.platforms && data.platforms[key], key);
     });
-
-    if (isV2) {
-      // v2 内部把按平台设置存在 platformSettings；兼容早期写入到 settings.platforms 的数据。
-      var rawSettings = data.platformSettings && typeof data.platformSettings === 'object'
-        ? data.platformSettings
-        : (data.settings && data.settings.platforms && typeof data.settings.platforms === 'object'
-          ? data.settings.platforms : {});
-      SUPPORTED.forEach(function (key) {
-        settingsMap[key] = normalizePlatformSettings(rawSettings[key] || data.settings);
-        buckets[key] = normalizeBucket(data.platforms[key], key);
-      });
-    } else {
-      // v1 迁移：老数据整体归 boss；其余平台（zhaopin/liepin）从干净默认开始。
-      sourceSettings = sanitizeSettings(data.settings);
-      SUPPORTED.forEach(function (key) {
-        settingsMap[key] = normalizePlatformSettings(key === 'boss' ? sourceSettings : null);
-        buckets[key] = normalizeBucket(key === 'boss' ? {
-          companies: tagPlatform(data.companies, 'boss'),
-          jobs: tagPlatform(data.jobs, 'boss'),
-          keywords: data.keywords
-        } : null, key);
-      });
-    }
-
     return {
-      version: SCHEMA_VERSION,
-      settings: { version: SCHEMA_VERSION, platforms: settingsMap },
+      settings: { platforms: settingsMap },
       platformSettings: settingsMap,
       platforms: buckets,
       lastPlatform: normalizePlatform(data.lastPlatform || DEFAULT_PLATFORM)
@@ -214,7 +182,7 @@
   }
 
   /**
-   * 把 v2 存储投影成老调用方熟悉的扁平结构（含平台所属设置）。
+   * 把存储投影成扁平结构（含平台所属设置）。
    * @param {object} store 规范化存储对象
    * @param {string} platform 平台
    * @returns {{settings: object, companies: Array, jobs: Array, keywords: Array<string>}} 扁平数据
@@ -224,7 +192,7 @@
     var settings = store.settings.platforms[key] || normalizePlatformSettings(null);
     var bucket = store.platforms[key] || createPlatformBucket();
     return {
-      settings: Object.assign({ version: DEFAULT_SETTINGS.version, platform: key }, settings),
+      settings: Object.assign({ platform: key }, settings),
       companies: bucket.companies.slice(),
       jobs: bucket.jobs.slice(),
       keywords: bucket.keywords.slice()
@@ -232,11 +200,11 @@
   }
 
   /**
-   * 构建写入 payload：把扁平数据合并回 v2 存储。
-   * @param {object} store 当前 v2 存储对象
+   * 构建写入 payload：把扁平数据合并回存储。
+   * @param {object} store 当前存储对象
    * @param {string} platform 平台
    * @param {object} data 扁平数据（getAllData 的返回形状）
-   * @returns {object} 新的 v2 存储对象
+   * @returns {object} 新的存储对象
    */
   function mergeProjected(store, platform, data) {
     var key = normalizePlatform(platform);
@@ -270,27 +238,13 @@
 
   /**
    * 规范化后写回存储。
-   *
-   * 顶层同时保留一份 boss 桶的「镜像字段」（companies/jobs/keywords/settings），
-   * 供仍按 v1 结构直读 storage 的旧代码/测试使用；权威数据在 platforms 内，
-   * 每次写入都由 normalizeStore 重新生成镜像，保证两边永不失步。
-   * @param {object} store 待写入的 v2 存储对象
+   * @param {object} store 待写入的存储对象
    * @returns {Promise<object>} 规范化后的存储对象
    */
   async function writeStore(store) {
     var area = getStorageArea();
     var normalized = normalizeStore(store);
     var payload = Object.assign({}, normalized);
-    // v1 镜像：始终映射 boss 桶，兼容旧版直接读取 bossFilterData.companies 的消费者。
-    var boss = projectStore(normalized, 'boss');
-    payload.companies = boss.companies;
-    payload.jobs = boss.jobs;
-    payload.keywords = boss.keywords;
-    // 顶层 settings 是 v1 镜像（boss 平台），v2 按平台设置保存在 platformSettings。
-    payload.platformSettings = normalized.platformSettings;
-    payload.settings = Object.assign({}, boss.settings);
-    delete payload.settings.platform;
-    delete payload.settings.platforms;
     payload.lastPlatform = normalized.lastPlatform;
     var wrapper = {};
     wrapper[STORAGE_KEY] = payload;
@@ -299,18 +253,11 @@
   }
 
   /**
-   * 读取并规范化整份 v2 存储；首次读到 v1 数据时顺带迁移写回。
-   * @returns {Promise<object>} v2 存储对象
+   * 读取并规范化整份存储。
+   * @returns {Promise<object>} 规范化存储对象
    */
   async function getStore() {
-    var raw = await readRaw();
-    var isV2 = raw && raw.platforms && typeof raw.platforms === 'object' && !Array.isArray(raw.platforms);
-    var normalized = normalizeStore(raw);
-    if (!isV2) {
-      // 迁移写回：保证后续所有读取都走 v2 分支，且老数据不丢。
-      await writeStore(normalized);
-    }
-    return normalized;
+    return normalizeStore(await readRaw());
   }
 
   /**
@@ -384,7 +331,7 @@
     next.settings.platforms[key] = normalizePlatformSettings(nextSettings);
     next.lastPlatform = key;
     await writeStore(next);
-    return Object.assign({ version: DEFAULT_SETTINGS.version, platform: key }, nextSettings);
+    return Object.assign({ platform: key }, nextSettings);
   }
 
   /**
@@ -588,15 +535,14 @@
     });
   }
 
-  /* ── v2 集中备份：维度矩阵格式 与 一键总备份格式 ────────────────────── */
+  /* ── 集中备份：维度矩阵格式 与 一键总备份格式 ────────────────────────── */
 
   var MATRIX_FORMAT = 'job-filter-dimension';
   var FULL_FORMAT = 'job-filter-unified-backup';
-  var BACKUP_VERSION = 2;
 
   /**
    * 构造「维度矩阵」导出对象（单平台 + 单维度）。
-   * 格式：{format:'job-filter-dimension', version:2, platform, kind, companies|jobs|keywords}
+   * 格式：{format:'job-filter-dimension', platform, kind, companies|jobs|keywords}
    * @param {string} platform 平台
    * @param {string} kind companies / jobs / keywords
    * @param {object} data 该平台扁平数据
@@ -607,7 +553,6 @@
     var src = data || {};
     var out = {
       format: MATRIX_FORMAT,
-      version: BACKUP_VERSION,
       platform: key,
       kind: kind,
       updatedAt: blacklistApi.nowIso()
@@ -641,7 +586,6 @@
     });
     return {
       format: FULL_FORMAT,
-      version: BACKUP_VERSION,
       updatedAt: blacklistApi.nowIso(),
       includes: ['companies', 'jobs', 'keywords'],
       platforms: platforms
@@ -661,18 +605,10 @@
     }
     var format = raw.format;
     if (format !== MATRIX_FORMAT && format !== FULL_FORMAT) {
-      // 兼容旧 v1 文件：只有 companies / jobs 键、无 format 字段。
-      if (!format && (Array.isArray(raw.companies) || Array.isArray(raw.jobs))) {
-        return {
-          ok: false,
-          reason: '这是旧版 v1 备份（无格式标识），无法用于当前维度矩阵/一键恢复',
-          hint: '请在上方「维度矩阵」中选择对应的历史兼容入口，或使用 v2 备份文件。'
-        };
-      }
       return {
         ok: false,
         reason: '无法识别的备份格式' + (format ? '（format=' + String(format) + '）' : ''),
-        hint: '需要 format 为 ' + MATRIX_FORMAT + ' 或 ' + FULL_FORMAT + '。'
+        hint: '需要 format 为 ' + MATRIX_FORMAT + ' 或 ' + FULL_FORMAT + '。请用本插件「一键备份」重新导出。'
       };
     }
     if (expectedFormat && format !== expectedFormat) {
@@ -682,13 +618,6 @@
         hint: format === FULL_FORMAT
           ? '请改用「一键恢复」入口导入该文件。'
           : '请改用「维度矩阵导入」入口导入该文件。'
-      };
-    }
-    if (Number(raw.version) !== BACKUP_VERSION) {
-      return {
-        ok: false,
-        reason: '备份版本不支持：version=' + String(raw.version) + '，当前支持 v' + BACKUP_VERSION,
-        hint: '请确认文件是否由更新版本的插件生成。'
       };
     }
     if (format === MATRIX_FORMAT) {
@@ -889,7 +818,6 @@
     resetKeywords: resetKeywords,
     MATRIX_FORMAT: MATRIX_FORMAT,
     FULL_FORMAT: FULL_FORMAT,
-    BACKUP_VERSION: BACKUP_VERSION,
     buildDimensionBackup: buildDimensionBackup,
     buildFullBackup: buildFullBackup,
     validateBackupFile: validateBackupFile,
