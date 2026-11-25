@@ -519,3 +519,102 @@ test('备份模块：备份面板真实可见，不被布局隐藏规则误藏',
   assert.ok(html.includes('id="jkPanelBackup"') && html.includes('id="jkExportCompanies"'),
     '备份面板与导出按钮应存在');
 });
+
+// ===== v2 集中备份：维度矩阵 / 一键总备份 =====
+
+test('维度矩阵备份：构建与校验（含 keywords，空数组保留）', async () => {
+  reset();
+  await storage.addCompany('A公司', 'manual', 'boss');
+  await storage.addKeyword('外包', 'boss');
+  var d = await storage.getAllData('boss');
+  var backup = storage.buildDimensionBackup('boss', 'keywords', d);
+  assert.equal(backup.format, storage.MATRIX_FORMAT);
+  assert.equal(backup.version, 2);
+  assert.equal(backup.platform, 'boss');
+  assert.equal(backup.kind, 'keywords');
+  assert.deepEqual(backup.keywords, ['外包', '外派', '培训']);
+  var check = storage.validateBackupFile(backup, storage.MATRIX_FORMAT);
+  assert.equal(check.ok, true);
+
+  // 空关键词数组必须保留
+  var empty = storage.buildDimensionBackup('boss', 'keywords', { keywords: [] });
+  assert.deepEqual(empty.keywords, []);
+
+  // 错误 kind / 缺字段 → 失败且有原因与提示
+  var bad = JSON.parse(JSON.stringify(backup)); delete bad.keywords;
+  var r = storage.validateBackupFile(bad, storage.MATRIX_FORMAT);
+  assert.equal(r.ok, false);
+  assert.ok(r.reason && r.hint, '校验失败应给出原因与修正提示');
+});
+
+test('一键总备份：构建、校验与按平台恢复（重复跳过）', async () => {
+  reset();
+  await storage.addCompany('BOSS公司', 'manual', 'boss');
+  await storage.addCompany('智联公司', 'manual', 'zhaopin');
+  await storage.addCompany('猎聘公司', 'manual', 'liepin');
+  var all = {
+    boss: await storage.getAllData('boss'),
+    zhaopin: await storage.getAllData('zhaopin'),
+    liepin: await storage.getAllData('liepin')
+  };
+  var full = storage.buildFullBackup(all);
+  assert.equal(full.format, storage.FULL_FORMAT);
+  assert.deepEqual(full.includes, ['companies', 'jobs', 'keywords']);
+  assert.ok(full.platforms.boss && full.platforms.zhaopin && full.platforms.liepin);
+  assert.equal(storage.validateBackupFile(full, storage.FULL_FORMAT).ok, true);
+
+  // 清空后只恢复 boss + liepin，zhaopin 不动
+  await storage.clearCompanies('boss');
+  await storage.clearCompanies('liepin');
+  var result = await storage.importFullBackup(full, ['boss', 'liepin']);
+  assert.deepEqual((await storage.getCompanyBlacklist('boss')).map(x => x.name), ['BOSS公司']);
+  assert.deepEqual((await storage.getCompanyBlacklist('liepin')).map(x => x.name), ['猎聘公司']);
+  assert.deepEqual((await storage.getCompanyBlacklist('zhaopin')).map(x => x.name), ['智联公司']);
+  assert.equal(result.overall.added, 2);
+
+  // 重复恢复应全部跳过
+  var again = await storage.importFullBackup(full, ['boss']);
+  assert.equal(again.overall.added, 0);
+  assert.ok(again.overall.skipped > 0);
+});
+
+test('格式校验前置：类型不匹配 / 版本错误 / 旧 v1 文件都明确拒绝', () => {
+  var full = { format: storage.FULL_FORMAT, version: 2, platforms: {
+    boss: { companies: [], jobs: [], keywords: [] },
+    zhaopin: { companies: [], jobs: [], keywords: [] },
+    liepin: { companies: [], jobs: [], keywords: [] }
+  } };
+  var matrix = { format: storage.MATRIX_FORMAT, version: 2, platform: 'boss', kind: 'companies', companies: [] };
+  var r1 = storage.validateBackupFile(full, storage.MATRIX_FORMAT);
+  assert.equal(r1.ok, false); assert.ok(r1.reason.includes('不匹配'));
+  var r2 = storage.validateBackupFile(matrix, storage.FULL_FORMAT);
+  assert.equal(r2.ok, false); assert.ok(r2.reason.includes('不匹配'));
+  var v = JSON.parse(JSON.stringify(full)); v.version = 99;
+  var r3 = storage.validateBackupFile(v, storage.FULL_FORMAT);
+  assert.equal(r3.ok, false); assert.ok(r3.reason.includes('版本'));
+  var old = { version: 1, companies: [], jobs: [] };
+  var r4 = storage.validateBackupFile(old, storage.FULL_FORMAT);
+  assert.equal(r4.ok, false); assert.ok(r4.reason.includes('旧版'));
+});
+
+test('C 方案备份页：两种格式预览、3×3 矩阵与校验前置 UI', () => {
+  const html = read('src/manage/manage.html');
+  const js = stripCommentsForIsolation(read('src/manage/manage.js'));
+  assert.ok(html.includes('id="jkFullFormatPreview"') && html.includes('job-filter-unified-backup'),
+    '应展示一键总备份格式预览');
+  assert.ok(html.includes('id="jkMatrixFormatPreview"') && html.includes('job-filter-dimension'),
+    '应展示维度矩阵格式预览');
+  assert.ok(html.includes('id="jkFullExport"') && html.includes('id="jkFullImportBtn"'),
+    '应有一键备份/恢复按钮');
+  assert.ok(html.includes('id="jkDimensionImportFile"'), '应有维度导入文件输入');
+  assert.ok(js.includes("readBackupFile(file, 'jkFullValidation', FULL_FORMAT)"),
+    '一键恢复前必须先校验格式');
+  assert.ok(js.includes("readBackupFile(file, 'jkMatrixValidation', MATRIX_FORMAT)"),
+    '维度导入前必须先校验格式');
+  assert.ok(js.includes('if (!check.ok) {'), '校验失败必须阻止继续操作');
+  assert.ok(js.includes('showValidation(validationId, false, check.reason, check.hint)'),
+    '校验失败应展示原因与修正提示');
+  assert.ok(js.includes("check.platform !== meta.platform || check.kind !== meta.kind"),
+    '维度导入应校验平台与维度匹配');
+  assert.ok(js.includes('openConfirm('), '执行导入/恢复前应有二次确认');
+});

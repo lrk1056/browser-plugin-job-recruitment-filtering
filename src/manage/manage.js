@@ -860,6 +860,198 @@
     });
   }
 
+
+  /* ── 集中备份与恢复（C 方案） ─────────────────────────────────────── */
+  var BACKUP_PLATFORMS = ['boss', 'zhaopin', 'liepin'];
+  var BACKUP_DIMS = [
+    { key: 'companies', name: '公司黑名单' },
+    { key: 'jobs', name: '岗位黑名单' },
+    { key: 'keywords', name: '关键词黑名单' }
+  ];
+  var PLATFORM_LABELS = { boss: 'BOSS直聘', zhaopin: '智联招聘', liepin: '猎聘' };
+  var FULL_FORMAT = (storageApi && storageApi.FULL_FORMAT) || 'job-filter-unified-backup';
+  var MATRIX_FORMAT = (storageApi && storageApi.MATRIX_FORMAT) || 'job-filter-dimension';
+
+  /** 是否具备 v2 集中备份 API（老测试 mock 可能没有）。 */
+  function hasV2Backup() {
+    return storageApi && typeof storageApi.buildFullBackup === 'function' &&
+      typeof storageApi.validateBackupFile === 'function' &&
+      typeof storageApi.importFullBackup === 'function';
+  }
+
+  function showValidation(id, ok, reason, hint, extra) {
+    var box = $(id);
+    if (!box) {
+      return;
+    }
+    box.hidden = false;
+    box.className = 'jk-validation ' + (ok ? 'ok' : 'err');
+    box.innerHTML = ok
+      ? '<b>✓ ' + escapeHtml(extra || '校验通过') + '</b>'
+      : '<b>✗ 校验失败：' + escapeHtml(reason || '未知原因') + '</b>' +
+        '<span>' + escapeHtml(hint || '请检查文件内容后重试。') + '</span>';
+  }
+
+  function setProgress(id, rows) {
+    var box = $(id);
+    if (!box) {
+      return;
+    }
+    if (!rows || !rows.length) {
+      box.hidden = true;
+      box.innerHTML = '';
+      return;
+    }
+    box.hidden = false;
+    box.innerHTML = rows.map(function (r) {
+      return '<div class="p-row"><span class="p-name">' + escapeHtml(r.name) + '</span>' +
+        '<span class="p-state ' + (r.state || '') + '">' + escapeHtml(r.text) + '</span></div>';
+    }).join('');
+  }
+
+  function renderResultTable(perPlatform, overall, skippedPlatforms) {
+    var html = '<div class="jk-result-msg ok">恢复完成：共写入 <b>' + overall.added +
+      '</b> 项，跳过 <b>' + overall.skipped + '</b> 项重复数据。</div>' +
+      '<table><thead><tr><th>平台</th><th>写入</th><th>跳过</th><th>说明</th></tr></thead><tbody>';
+    BACKUP_PLATFORMS.forEach(function (key) {
+      var r = perPlatform[key];
+      if (!r) {
+        html += '<tr class="skipped"><td>' + PLATFORM_LABELS[key] + '</td><td>—</td><td>—</td><td>未选择 / 文件无此平台</td></tr>';
+      } else {
+        html += '<tr><td>' + PLATFORM_LABELS[key] + '</td><td>' + r.added + '</td><td>' + r.skipped + '</td><td>已处理</td></tr>';
+      }
+    });
+    html += '<tr class="total"><td>合计</td><td>' + overall.added + '</td><td>' + overall.skipped + '</td><td></td></tr></tbody></table>';
+    return html;
+  }
+
+  /** 渲染平台 × 维度矩阵（读取各平台真实条数）。 */
+  async function renderBackupMatrix() {
+    var body = document.querySelector ? document.querySelector('.jk-matrix-body') : null;
+    if (!body || !hasV2Backup()) {
+      return;
+    }
+    var counts = {};
+    for (var i = 0; i < BACKUP_PLATFORMS.length; i += 1) {
+      var key = BACKUP_PLATFORMS[i];
+      try {
+        var data = await storageApi.getAllData(key);
+        counts[key] = {
+          companies: Array.isArray(data.companies) ? data.companies.length : 0,
+          jobs: Array.isArray(data.jobs) ? data.jobs.length : 0,
+          keywords: Array.isArray(data.keywords) ? data.keywords.length : 0
+        };
+      } catch (err) {
+        counts[key] = { companies: 0, jobs: 0, keywords: 0 };
+      }
+    }
+    body.innerHTML = BACKUP_PLATFORMS.map(function (key) {
+      return '<tr><td><b>' + PLATFORM_LABELS[key] + '</b></td>' + BACKUP_DIMS.map(function (dim) {
+        var n = counts[key][dim.key];
+        return '<td><span class="badge">' + n + ' 条</span>' +
+          '<div class="jk-matrix-actions">' +
+          '<button type="button" class="jk-btn jk-btn-ghost" data-dim-export="' + key + '|' + dim.key + '">导出</button>' +
+          '<button type="button" class="jk-btn jk-btn-ghost" data-dim-import="' + key + '|' + dim.key + '">导入</button>' +
+          '</div></td>';
+      }).join('') + '</tr>';
+    }).join('');
+  }
+
+  /** 维度矩阵：导出单平台单维度。 */
+  function exportDimension(platform, kind) {
+    if (!hasV2Backup()) {
+      showStatus('当前环境不支持维度备份', 'error');
+      return;
+    }
+    storageApi.getAllData(platform).then(function (data) {
+      var backup = storageApi.buildDimensionBackup(platform, kind, data);
+      var filename = 'dimension-' + platform + '-' + kind + '.json';
+      downloadJson(backup, filename);
+      showStatus('已导出 ' + filename, 'success');
+    }).catch(function (err) {
+      showStatus('导出失败：' + err.message, 'error');
+    });
+  }
+
+  /** 维度矩阵：选择文件 → 校验 → 确认 → 导入。 */
+  function bindDimensionImport(platform, kind) {
+    var input = $('jkDimensionImportFile');
+    if (!input) {
+      return;
+    }
+    input.value = '';
+    input._meta = { platform: platform, kind: kind };
+    input.click();
+  }
+
+  /** 读取文件文本并解析 JSON；失败返回 null 并展示错误。 */
+  function readBackupFile(file, validationId, expectedFormat) {
+    return file.text().then(function (text) {
+      var raw;
+      try {
+        raw = JSON.parse(text);
+      } catch (err) {
+        showValidation(validationId, false, 'JSON 解析失败：' + err.message,
+          '请确认选择的是本插件导出的 .json 文件，且文件内容完整。');
+        return null;
+      }
+      var check = storageApi.validateBackupFile(raw, expectedFormat);
+      if (!check.ok) {
+        showValidation(validationId, false, check.reason, check.hint);
+        return null;
+      }
+      showValidation(validationId, true, null, null, '校验通过：' + (check.format === FULL_FORMAT ? '一键总备份' : '维度矩阵备份') + ' v2，可以执行' + (expectedFormat === FULL_FORMAT ? '恢复' : '导入') + '。');
+      return { raw: raw, check: check };
+    });
+  }
+
+  /** 一键备份：组装三平台总备份并下载。 */
+  function fullBackup() {
+    if (!hasV2Backup()) {
+      showStatus('当前环境不支持一键备份', 'error');
+      return;
+    }
+    var all = {};
+    var keys = storageApi.SUPPORTED_PLATFORMS || BACKUP_PLATFORMS;
+    Promise.all(keys.map(function (k) { return storageApi.getAllData(k); })).then(function (list) {
+      keys.forEach(function (k, i) { all[k] = list[i]; });
+      var backup = storageApi.buildFullBackup(all);
+      var filename = 'job-filter-backup-' + new Date().toISOString().slice(0, 10) + '.json';
+      downloadJson(backup, filename);
+      showStatus('已导出一键总备份 ' + filename, 'success');
+      setProgress('jkFullProgress', keys.map(function (k) {
+        return { name: PLATFORM_LABELS[k] || k, text: '已备份', state: 'done' };
+      }));
+    }).catch(function (err) {
+      showStatus('一键备份失败：' + err.message, 'error');
+    });
+  }
+
+
+  /** 打开二次确认弹层，onOk 在用户确认后调用。 */
+  function openConfirm(title, bodyHtml, onOk) {
+    var mask = $('jkConfirmMask');
+    if (!mask) {
+      // 无弹层节点时降级：直接执行（兼容极简测试 DOM）。
+      onOk();
+      return;
+    }
+    $('jkConfirmTitle').textContent = title;
+    $('jkConfirmBody').innerHTML = bodyHtml;
+    mask.hidden = false;
+    var okBtn = $('jkConfirmOk');
+    var cancelBtn = $('jkConfirmCancel');
+    function cleanup() {
+      mask.hidden = true;
+      okBtn.removeEventListener('click', onOkClick);
+      cancelBtn.removeEventListener('click', onCancelClick);
+    }
+    function onOkClick() { cleanup(); onOk(); }
+    function onCancelClick() { cleanup(); }
+    okBtn.addEventListener('click', onOkClick);
+    cancelBtn.addEventListener('click', onCancelClick);
+  }
+
   /**
    * 绑定全部事件监听。
    */
@@ -1087,6 +1279,103 @@
 
     bindImport('jkImportCompanies', 'jkImportCompaniesFile', 'companies');
     bindImport('jkImportJobs', 'jkImportJobsFile', 'jobs');
+
+    /* ── 集中备份与恢复（C 方案）事件绑定 ── */
+    if (hasV2Backup()) {
+      renderBackupMatrix(); // 异步渲染，不阻塞初始化
+
+      $('jkFullExport').addEventListener('click', fullBackup);
+
+      // 一键恢复：选文件 → 校验 → 二次确认 → 按选中平台恢复
+      $('jkFullImportBtn').addEventListener('click', function () {
+        var input = $('jkFullImportFile');
+        input.value = '';
+        input.click();
+      });
+      $('jkFullImportFile').addEventListener('change', function () {
+        var file = this.files && this.files[0];
+        if (!file) { return; }
+        readBackupFile(file, 'jkFullValidation', FULL_FORMAT).then(function (res) {
+          if (!res) { return; }
+          var check = res.check;
+          var platforms = check.platforms || BACKUP_PLATFORMS;
+          var body = '<div>文件：<b>' + escapeHtml(file.name) + '</b>（v' + Number(res.raw.version) + '）</div>' +
+            '<div>包含平台：' + platforms.map(function (k) { return PLATFORM_LABELS[k] || k; }).join(' / ') + '</div>' +
+            '<div>将恢复到：<b>全部三个平台</b>（重复项跳过，不覆盖本地）</div>' +
+            '<div class="warn">重要：只合并去重，不会删除或覆盖本地已有记录；空关键词数组不会清空本地关键词。</div>';
+          openConfirm('确认一键恢复', body, function () {
+            var rows = platforms.map(function (k) { return { name: PLATFORM_LABELS[k] || k, text: '恢复中…', state: 'run' }; });
+            setProgress('jkFullProgress', rows);
+            storageApi.importFullBackup(res.raw, platforms).then(function (result) {
+              rows.forEach(function (r) { r.text = '完成'; r.state = 'done'; });
+              setProgress('jkFullProgress', rows);
+              var box = $('jkFullResult');
+              box.hidden = false;
+              box.innerHTML = renderResultTable(result.perPlatform, result.overall);
+              refresh().catch(function () {});
+              showStatus('恢复完成：写入 ' + result.overall.added + ' 项，跳过 ' + result.overall.skipped + ' 项', 'success');
+            }).catch(function (err) {
+              rows.forEach(function (r) { r.text = '失败：' + err.message; r.state = 'err'; });
+              setProgress('jkFullProgress', rows);
+              showStatus('恢复失败：' + err.message, 'error');
+            });
+          });
+        });
+      });
+
+      // 维度矩阵：导出each cell
+      var matrixBody = document.querySelector ? document.querySelector('.jk-matrix-body') : null;
+      if (matrixBody) matrixBody.addEventListener('click', function (e) {
+        var exp = e.target.closest('[data-dim-export]');
+        if (exp) {
+          var parts = exp.getAttribute('data-dim-export').split('|');
+          exportDimension(parts[0], parts[1]);
+          return;
+        }
+        var imp = e.target.closest('[data-dim-import]');
+        if (imp) {
+          var ip = imp.getAttribute('data-dim-import').split('|');
+          bindDimensionImport(ip[0], ip[1]);
+        }
+      });
+
+      // 维度导入：选文件 → 校验（kind/platform 必须与格子一致）→ 二次确认 → 导入
+      $('jkDimensionImportFile').addEventListener('change', function () {
+        var file = this.files && this.files[0];
+        var meta = this._meta || {};
+        if (!file) { return; }
+        readBackupFile(file, 'jkMatrixValidation', MATRIX_FORMAT).then(function (res) {
+          if (!res) { return; }
+          var check = res.check;
+          if (check.platform !== meta.platform || check.kind !== meta.kind) {
+            showValidation('jkMatrixValidation', false,
+              '备份维度不匹配：文件为 ' + check.platform + '/' + check.kind + '，目标为 ' + meta.platform + '/' + meta.kind,
+              '请导出对应平台与维度的备份，或点击正确的矩阵格子。');
+            return;
+          }
+          var body = '<div>文件：<b>' + escapeHtml(file.name) + '</b>（v' + Number(res.raw.version) + '）</div>' +
+            '<div>目标：<b>' + (PLATFORM_LABELS[meta.platform] || meta.platform) + ' · ' +
+              (BACKUP_DIMS.filter(function(d){return d.key===meta.kind})[0]||{}).name + '</b></div>' +
+            '<div class="warn">重复项跳过，不覆盖本地已有数据。</div>';
+          openConfirm('确认维度导入', body, function () {
+            setProgress('jkMatrixProgress', [{ name: '导入', text: '处理中…', state: 'run' }]);
+            storageApi.importDimensionBackup(res.raw).then(function (r) {
+              setProgress('jkMatrixProgress', [{ name: '导入', text: '完成', state: 'done' }]);
+              var box = $('jkMatrixResult');
+              box.hidden = false;
+              box.innerHTML = '<div class="jk-result-msg ok">导入完成：写入 <b>' + r.added +
+                '</b> 项，跳过 <b>' + r.skipped + '</b> 项重复数据。</div>';
+              renderBackupMatrix();
+              refresh().catch(function () {});
+              showStatus('维度导入完成：写入 ' + r.added + ' 项', 'success');
+            }).catch(function (err) {
+              setProgress('jkMatrixProgress', [{ name: '导入', text: '失败：' + err.message, state: 'err' }]);
+              showStatus('维度导入失败：' + err.message, 'error');
+            });
+          });
+        });
+      });
+    }
   }
 
   /**

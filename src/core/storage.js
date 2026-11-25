@@ -678,6 +678,234 @@
     };
   }
 
+
+  /* ── v2 集中备份：维度矩阵格式 与 一键总备份格式 ────────────────────── */
+
+  var MATRIX_FORMAT = 'job-filter-dimension';
+  var FULL_FORMAT = 'job-filter-unified-backup';
+  var BACKUP_VERSION = 2;
+
+  /**
+   * 构造「维度矩阵」导出对象（单平台 + 单维度）。
+   * 格式：{format:'job-filter-dimension', version:2, platform, kind, companies|jobs|keywords}
+   * @param {string} platform 平台
+   * @param {string} kind companies / jobs / keywords
+   * @param {object} data 该平台扁平数据
+   * @returns {object} 维度备份对象
+   */
+  function buildDimensionBackup(platform, kind, data) {
+    var key = normalizePlatform(platform);
+    var src = data || {};
+    var out = {
+      format: MATRIX_FORMAT,
+      version: BACKUP_VERSION,
+      platform: key,
+      kind: kind,
+      updatedAt: blacklistApi.nowIso()
+    };
+    if (kind === 'companies') {
+      out.companies = blacklistApi.sanitizeCompanyList(src.companies);
+    } else if (kind === 'jobs') {
+      out.jobs = blacklistApi.sanitizeJobList(src.jobs);
+    } else if (kind === 'keywords') {
+      // keywords 必须保留空数组（用户主动清空），绝不回填默认。
+      out.keywords = blacklistApi.sanitizeKeywords(Array.isArray(src.keywords) ? src.keywords : []);
+    }
+    return out;
+  }
+
+  /**
+   * 构造「一键总备份」导出对象（三平台 + 三维度）。
+   * @param {{boss: object, zhaopin: object, liepin: object}} allData 各平台扁平数据
+   * @returns {object} 总备份对象
+   */
+  function buildFullBackup(allData) {
+    var platforms = {};
+    SUPPORTED.forEach(function (key) {
+      var d = (allData && allData[key]) || {};
+      platforms[key] = {
+        companies: blacklistApi.sanitizeCompanyList(d.companies),
+        jobs: blacklistApi.sanitizeJobList(d.jobs),
+        // 空数组原样保留，不能回填默认关键词。
+        keywords: blacklistApi.sanitizeKeywords(Array.isArray(d.keywords) ? d.keywords : [])
+      };
+    });
+    return {
+      format: FULL_FORMAT,
+      version: BACKUP_VERSION,
+      updatedAt: blacklistApi.nowIso(),
+      includes: ['companies', 'jobs', 'keywords'],
+      platforms: platforms
+    };
+  }
+
+  /**
+   * 通用格式校验：先判结构，再按格式分派；任何失败都返回 {ok:false, reason, hint}，
+   * 调用方必须据此阻止后续导入/恢复操作。
+   * @param {*} raw 解析后的 JSON
+   * @param {string} expectedFormat 期望格式：MATRIX_FORMAT / FULL_FORMAT
+   * @returns {{ok: boolean, reason?: string, hint?: string, format?: string, ...}}
+   */
+  function validateBackupFile(raw, expectedFormat) {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+      return { ok: false, reason: '文件内容必须是 JSON 对象', hint: '请选择由本插件导出的 .json 备份文件。' };
+    }
+    var format = raw.format;
+    if (format !== MATRIX_FORMAT && format !== FULL_FORMAT) {
+      // 兼容旧 v1 文件：只有 companies / jobs 键、无 format 字段。
+      if (!format && (Array.isArray(raw.companies) || Array.isArray(raw.jobs))) {
+        return {
+          ok: false,
+          reason: '这是旧版 v1 备份（无格式标识），无法用于当前维度矩阵/一键恢复',
+          hint: '请在上方「维度矩阵」中选择对应的历史兼容入口，或使用 v2 备份文件。'
+        };
+      }
+      return {
+        ok: false,
+        reason: '无法识别的备份格式' + (format ? '（format=' + String(format) + '）' : ''),
+        hint: '需要 format 为 ' + MATRIX_FORMAT + ' 或 ' + FULL_FORMAT + '。'
+      };
+    }
+    if (expectedFormat && format !== expectedFormat) {
+      return {
+        ok: false,
+        reason: '备份类型不匹配：文件为 ' + format + '，当前操作需要 ' + expectedFormat,
+        hint: format === FULL_FORMAT
+          ? '请改用「一键恢复」入口导入该文件。'
+          : '请改用「维度矩阵导入」入口导入该文件。'
+      };
+    }
+    if (Number(raw.version) !== BACKUP_VERSION) {
+      return {
+        ok: false,
+        reason: '备份版本不支持：version=' + String(raw.version) + '，当前支持 v' + BACKUP_VERSION,
+        hint: '请确认文件是否由更新版本的插件生成。'
+      };
+    }
+    if (format === MATRIX_FORMAT) {
+      if (SUPPORTED.indexOf(normalizePlatform(raw.platform)) === -1) {
+        return { ok: false, reason: '平台字段无效：' + String(raw.platform), hint: '平台应为 boss / zhaopin / liepin。' };
+      }
+      var kind = raw.kind;
+      if (['companies', 'jobs', 'keywords'].indexOf(kind) === -1) {
+        return { ok: false, reason: '维度字段无效：' + String(kind), hint: 'kind 应为 companies / jobs / keywords。' };
+      }
+      var field = kind === 'companies' ? 'companies' : (kind === 'jobs' ? 'jobs' : 'keywords');
+      if (!Array.isArray(raw[field])) {
+        return { ok: false, reason: '缺少 ' + field + ' 数组', hint: '该维度的数据数组缺失或不是数组。' };
+      }
+      return { ok: true, format: format, platform: normalizePlatform(raw.platform), kind: kind, data: raw };
+    }
+    // FULL_FORMAT
+    if (!raw.platforms || typeof raw.platforms !== 'object' || Array.isArray(raw.platforms)) {
+      return { ok: false, reason: '总备份缺少 platforms 对象', hint: '文件结构不完整，请重新导出。' };
+    }
+    var missing = [];
+    SUPPORTED.forEach(function (key) {
+      var block = raw.platforms[key];
+      if (!block || typeof block !== 'object' ||
+          !Array.isArray(block.companies) || !Array.isArray(block.jobs) || !Array.isArray(block.keywords)) {
+        missing.push(key);
+      }
+    });
+    if (missing.length) {
+      return {
+        ok: false,
+        reason: '总备份缺少平台数据：' + missing.join(' / '),
+        hint: '每个平台都必须包含 companies / jobs / keywords 三个数组。'
+      };
+    }
+    return { ok: true, format: format, platforms: SUPPORTED.slice(), data: raw };
+  }
+
+  /**
+   * 导入维度备份（仅写入指定维度，其它维度不动）。
+   * @param {object} backup 已通过 validateBackupFile 的维度备份
+   * @returns {Promise<{added: number, skipped: number, total: number}>} 统计
+   */
+  async function importDimensionBackup(backup) {
+    var key = normalizePlatform(backup.platform);
+    var kind = backup.kind;
+    return mutatePlatform(key, function (data) {
+      var before;
+      var after;
+      if (kind === 'companies') {
+        before = data.companies.length;
+        data.companies = blacklistApi.mergeCompanies(data.companies, backup.companies);
+        after = data.companies.length;
+      } else if (kind === 'jobs') {
+        before = data.jobs.length;
+        data.jobs = blacklistApi.mergeJobs(data.jobs, backup.jobs);
+        after = data.jobs.length;
+      } else {
+        before = data.keywords.length;
+        var merged = data.keywords.slice();
+        backup.keywords.forEach(function (word) {
+          if (blacklistApi.normalizeFilterTerm) {
+            var norm = blacklistApi.normalizeFilterTerm(word);
+            var exists = merged.some(function (x) { return blacklistApi.normalizeFilterTerm(x) === norm; });
+            if (!exists) merged.push(word);
+          } else if (merged.indexOf(word) === -1) {
+            merged.push(word);
+          }
+        });
+        data.keywords = blacklistApi.sanitizeKeywords(merged);
+        after = data.keywords.length;
+      }
+      return { added: after - before, skipped: before + (kind === 'companies' ? backup.companies.length : (kind === 'jobs' ? backup.jobs.length : backup.keywords.length)) - after, total: after };
+    });
+  }
+
+  /**
+   * 一键恢复：按勾选平台把总备份中的三维度合并进去（重复项跳过，不覆盖）。
+   * @param {object} backup 已通过校验的总备份
+   * @param {string[]} platforms 目标平台列表
+   * @returns {Promise<object>} 按平台与整体的写入/跳过统计
+   */
+  async function importFullBackup(backup, platforms) {
+    var targets = (Array.isArray(platforms) ? platforms : SUPPORTED.slice())
+      .map(normalizePlatform).filter(function (v, i, arr) { return arr.indexOf(v) === i; });
+    var result = { perPlatform: {}, overall: { added: 0, skipped: 0 } };
+    for (var i = 0; i < targets.length; i += 1) {
+      var key = targets[i];
+      var block = backup.platforms[key] || {};
+      var r = await mutatePlatform(key, function (data) {
+        var stat = { added: 0, skipped: 0 };
+        // 公司
+        var cIn = Array.isArray(block.companies) ? block.companies : [];
+        var cBefore = data.companies.length;
+        data.companies = blacklistApi.mergeCompanies(data.companies, cIn);
+        stat.added += data.companies.length - cBefore;
+        stat.skipped += Math.max(0, cIn.length - (data.companies.length - cBefore));
+        // 岗位
+        var jIn = Array.isArray(block.jobs) ? block.jobs : [];
+        var jBefore = data.jobs.length;
+        data.jobs = blacklistApi.mergeJobs(data.jobs, jIn);
+        stat.added += data.jobs.length - jBefore;
+        stat.skipped += Math.max(0, jIn.length - (data.jobs.length - jBefore));
+        // 关键词
+        var kIn = Array.isArray(block.keywords) ? block.keywords : [];
+        var kBefore = data.keywords.length;
+        var merged = data.keywords.slice();
+        kIn.forEach(function (word) {
+          var norm = blacklistApi.normalizeFilterTerm ? blacklistApi.normalizeFilterTerm(word) : String(word);
+          var exists = merged.some(function (x) {
+            return (blacklistApi.normalizeFilterTerm ? blacklistApi.normalizeFilterTerm(x) : String(x)) === norm;
+          });
+          if (!exists) merged.push(word);
+        });
+        data.keywords = blacklistApi.sanitizeKeywords(merged);
+        stat.added += data.keywords.length - kBefore;
+        stat.skipped += Math.max(0, kIn.length - (data.keywords.length - kBefore));
+        return stat;
+      });
+      result.perPlatform[key] = r;
+      result.overall.added += r.added;
+      result.overall.skipped += r.skipped;
+    }
+    return result;
+  }
+
   /**
    * 获取/设置「上次使用平台」（管理页单独打开时的默认平台）。
    * @returns {Promise<string>} 平台标识
@@ -755,6 +983,14 @@
     buildCompanyBackup: buildCompanyBackup,
     buildJobBackup: buildJobBackup,
     buildSettingsBackup: buildSettingsBackup,
+    MATRIX_FORMAT: MATRIX_FORMAT,
+    FULL_FORMAT: FULL_FORMAT,
+    BACKUP_VERSION: BACKUP_VERSION,
+    buildDimensionBackup: buildDimensionBackup,
+    buildFullBackup: buildFullBackup,
+    validateBackupFile: validateBackupFile,
+    importDimensionBackup: importDimensionBackup,
+    importFullBackup: importFullBackup,
     getLastPlatform: getLastPlatform,
     setLastPlatform: setLastPlatform,
     subscribe: subscribe
