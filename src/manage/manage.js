@@ -863,14 +863,8 @@
 
   /* ── 集中备份与恢复（C 方案） ─────────────────────────────────────── */
   var BACKUP_PLATFORMS = ['boss', 'zhaopin', 'liepin'];
-  var BACKUP_DIMS = [
-    { key: 'companies', name: '公司黑名单' },
-    { key: 'jobs', name: '岗位黑名单' },
-    { key: 'keywords', name: '关键词黑名单' }
-  ];
   var PLATFORM_LABELS = { boss: 'BOSS直聘', zhaopin: '智联招聘', liepin: '猎聘' };
   var FULL_FORMAT = (storageApi && storageApi.FULL_FORMAT) || 'job-filter-unified-backup';
-  var MATRIX_FORMAT = (storageApi && storageApi.MATRIX_FORMAT) || 'job-filter-dimension';
 
   /** 是否具备 v2 集中备份 API（老测试 mock 可能没有）。 */
   function hasV2Backup() {
@@ -923,65 +917,6 @@
     });
     html += '<tr class="total"><td>合计</td><td>' + overall.added + '</td><td>' + overall.skipped + '</td><td></td></tr></tbody></table>';
     return html;
-  }
-
-  /** 渲染平台 × 维度矩阵（读取各平台真实条数）。 */
-  async function renderBackupMatrix() {
-    var body = document.querySelector ? document.querySelector('.jk-matrix-body') : null;
-    if (!body || !hasV2Backup()) {
-      return;
-    }
-    var counts = {};
-    for (var i = 0; i < BACKUP_PLATFORMS.length; i += 1) {
-      var key = BACKUP_PLATFORMS[i];
-      try {
-        var data = await storageApi.getAllData(key);
-        counts[key] = {
-          companies: Array.isArray(data.companies) ? data.companies.length : 0,
-          jobs: Array.isArray(data.jobs) ? data.jobs.length : 0,
-          keywords: Array.isArray(data.keywords) ? data.keywords.length : 0
-        };
-      } catch (err) {
-        counts[key] = { companies: 0, jobs: 0, keywords: 0 };
-      }
-    }
-    body.innerHTML = BACKUP_PLATFORMS.map(function (key) {
-      return '<tr><td><b>' + PLATFORM_LABELS[key] + '</b></td>' + BACKUP_DIMS.map(function (dim) {
-        var n = counts[key][dim.key];
-        return '<td><span class="badge">' + n + ' 条</span>' +
-          '<div class="jk-matrix-actions">' +
-          '<button type="button" class="jk-btn jk-btn-ghost" data-dim-export="' + key + '|' + dim.key + '">导出</button>' +
-          '<button type="button" class="jk-btn jk-btn-ghost" data-dim-import="' + key + '|' + dim.key + '">导入</button>' +
-          '</div></td>';
-      }).join('') + '</tr>';
-    }).join('');
-  }
-
-  /** 维度矩阵：导出单平台单维度。 */
-  function exportDimension(platform, kind) {
-    if (!hasV2Backup()) {
-      showStatus('当前环境不支持维度备份', 'error');
-      return;
-    }
-    storageApi.getAllData(platform).then(function (data) {
-      var backup = storageApi.buildDimensionBackup(platform, kind, data);
-      var filename = 'dimension-' + platform + '-' + kind + '.json';
-      downloadJson(backup, filename);
-      showStatus('已导出 ' + filename, 'success');
-    }).catch(function (err) {
-      showStatus('导出失败：' + err.message, 'error');
-    });
-  }
-
-  /** 维度矩阵：选择文件 → 校验 → 确认 → 导入。 */
-  function bindDimensionImport(platform, kind) {
-    var input = $('jkDimensionImportFile');
-    if (!input) {
-      return;
-    }
-    input.value = '';
-    input._meta = { platform: platform, kind: kind };
-    input.click();
   }
 
   /** 读取文件文本并解析 JSON；失败返回 null 并展示错误。 */
@@ -1282,7 +1217,6 @@
 
     /* ── 集中备份与恢复（C 方案）事件绑定 ── */
     if (hasV2Backup()) {
-      renderBackupMatrix(); // 异步渲染，不阻塞初始化
 
       $('jkFullExport').addEventListener('click', fullBackup);
 
@@ -1323,58 +1257,6 @@
         });
       });
 
-      // 维度矩阵：导出each cell
-      var matrixBody = document.querySelector ? document.querySelector('.jk-matrix-body') : null;
-      if (matrixBody) matrixBody.addEventListener('click', function (e) {
-        var exp = e.target.closest('[data-dim-export]');
-        if (exp) {
-          var parts = exp.getAttribute('data-dim-export').split('|');
-          exportDimension(parts[0], parts[1]);
-          return;
-        }
-        var imp = e.target.closest('[data-dim-import]');
-        if (imp) {
-          var ip = imp.getAttribute('data-dim-import').split('|');
-          bindDimensionImport(ip[0], ip[1]);
-        }
-      });
-
-      // 维度导入：选文件 → 校验（kind/platform 必须与格子一致）→ 二次确认 → 导入
-      $('jkDimensionImportFile').addEventListener('change', function () {
-        var file = this.files && this.files[0];
-        var meta = this._meta || {};
-        if (!file) { return; }
-        readBackupFile(file, 'jkMatrixValidation', MATRIX_FORMAT).then(function (res) {
-          if (!res) { return; }
-          var check = res.check;
-          if (check.platform !== meta.platform || check.kind !== meta.kind) {
-            showValidation('jkMatrixValidation', false,
-              '备份维度不匹配：文件为 ' + check.platform + '/' + check.kind + '，目标为 ' + meta.platform + '/' + meta.kind,
-              '请导出对应平台与维度的备份，或点击正确的矩阵格子。');
-            return;
-          }
-          var body = '<div>文件：<b>' + escapeHtml(file.name) + '</b>（v' + Number(res.raw.version) + '）</div>' +
-            '<div>目标：<b>' + (PLATFORM_LABELS[meta.platform] || meta.platform) + ' · ' +
-              (BACKUP_DIMS.filter(function(d){return d.key===meta.kind})[0]||{}).name + '</b></div>' +
-            '<div class="warn">重复项跳过，不覆盖本地已有数据。</div>';
-          openConfirm('确认维度导入', body, function () {
-            setProgress('jkMatrixProgress', [{ name: '导入', text: '处理中…', state: 'run' }]);
-            storageApi.importDimensionBackup(res.raw).then(function (r) {
-              setProgress('jkMatrixProgress', [{ name: '导入', text: '完成', state: 'done' }]);
-              var box = $('jkMatrixResult');
-              box.hidden = false;
-              box.innerHTML = '<div class="jk-result-msg ok">导入完成：写入 <b>' + r.added +
-                '</b> 项，跳过 <b>' + r.skipped + '</b> 项重复数据。</div>';
-              renderBackupMatrix();
-              refresh().catch(function () {});
-              showStatus('维度导入完成：写入 ' + r.added + ' 项', 'success');
-            }).catch(function (err) {
-              setProgress('jkMatrixProgress', [{ name: '导入', text: '失败：' + err.message, state: 'err' }]);
-              showStatus('维度导入失败：' + err.message, 'error');
-            });
-          });
-        });
-      });
     }
   }
 

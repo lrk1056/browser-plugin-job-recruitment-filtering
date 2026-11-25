@@ -597,24 +597,19 @@ test('格式校验前置：类型不匹配 / 版本错误 / 旧 v1 文件都明�
   assert.equal(r4.ok, false); assert.ok(r4.reason.includes('旧版'));
 });
 
-test('C 方案备份页：两种格式预览、3×3 矩阵与校验前置 UI', () => {
+test('备份页：仅保留全局一键备份/恢复，矩阵已移除，校验前置仍在', () => {
   const html = read('src/manage/manage.html');
   const js = stripCommentsForIsolation(read('src/manage/manage.js'));
   assert.ok(html.includes('id="jkFullFormatPreview"') && html.includes('job-filter-unified-backup'),
     '应展示一键总备份格式预览');
-  assert.ok(html.includes('id="jkMatrixFormatPreview"') && html.includes('job-filter-dimension'),
-    '应展示维度矩阵格式预览');
+  assert.ok(!html.includes('jkMatrix') && !html.includes('维度矩阵'),
+    '平台 × 维度矩阵应已移除');
   assert.ok(html.includes('id="jkFullExport"') && html.includes('id="jkFullImportBtn"'),
-    '应有一键备份/恢复按钮');
-  assert.ok(html.includes('id="jkDimensionImportFile"'), '应有维度导入文件输入');
+    '应保留一键备份/恢复按钮');
+  assert.ok(!js.includes('renderBackupMatrix') && !js.includes('exportDimension'),
+    '矩阵相关 JS 应已移除');
   assert.ok(js.includes("readBackupFile(file, 'jkFullValidation', FULL_FORMAT)"),
     '一键恢复前必须先校验格式');
-  assert.ok(js.includes("readBackupFile(file, 'jkMatrixValidation', MATRIX_FORMAT)"),
-    '维度导入前必须先校验格式');
   assert.ok(js.includes('if (!check.ok) {'), '校验失败必须阻止继续操作');
-  assert.ok(js.includes('showValidation(validationId, false, check.reason, check.hint)'),
-    '校验失败应展示原因与修正提示');
-  assert.ok(js.includes("check.platform !== meta.platform || check.kind !== meta.kind"),
-    '维度导入应校验平台与维度匹配');
-  assert.ok(js.includes('openConfirm('), '执行导入/恢复前应有二次确认');
+  assert.ok(js.includes('openConfirm('), '执行恢复前应有二次确认');
 });

@@ -254,7 +254,7 @@
         </div>
       </section>
 
-      <!-- ── Tab 4：集中备份与恢复（C 方案：平台 × 维度矩阵 + 一键备份/恢复） ── -->
+      <!-- ── Tab 4：集中备份与恢复（全局一键备份 / 恢复） ── -->
       <section id="jkPanelBackup" class="jk-panel jk-section" role="tabpanel"
                aria-labelledby="jkTabBackup" data-tab-panel="backup" hidden>
         <div id="jkBackupScroll" class="jk-panel-scroll">
@@ -294,32 +294,6 @@
             <div class="jk-validation" id="jkFullValidation" hidden></div>
             <div class="jk-backup-progress" id="jkFullProgress" hidden></div>
             <div class="jk-backup-result" id="jkFullResult" hidden></div>
-          </section>
-
-          <!-- 维度矩阵 -->
-          <section class="jk-backup-block">
-            <h3 style="margin:0 0 4px;font-size:14px">平台 × 维度矩阵</h3>
-            <p class="jk-subtitle" style="margin:0 0 12px">每个格子可单独导出 / 导入（单平台 + 单维度）。条数为当前真实数据。</p>
-            <div class="jk-format-preview" id="jkMatrixFormatPreview">
-              <div class="jk-format-title">📄 维度矩阵格式预览（job-filter-dimension · v2）</div>
-              <pre>{
-  "format": "job-filter-dimension",
-  "version": 2,
-  "platform": "boss",
-  "kind": "keywords",            // companies | jobs | keywords
-  "keywords": ["外包", "外派"]   // 对应 kind 的单个数组
-}</pre>
-            </div>
-            <div class="jk-matrix-wrap">
-              <table class="jk-matrix" id="jkMatrixTable">
-                <thead><tr><th>平台</th><th>公司黑名单</th><th>岗位黑名单</th><th>关键词黑名单</th></tr></thead>
-                <tbody class="jk-matrix-body"></tbody>
-              </table>
-            </div>
-            <input type="file" id="jkDimensionImportFile" accept=".json,application/json" hidden>
-            <div class="jk-validation" id="jkMatrixValidation" hidden></div>
-            <div class="jk-backup-progress" id="jkMatrixProgress" hidden></div>
-            <div class="jk-backup-result" id="jkMatrixResult" hidden></div>
           </section>
 
           <!-- 兼容旧格式 -->
