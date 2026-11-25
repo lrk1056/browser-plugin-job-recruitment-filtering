@@ -586,8 +586,11 @@ test('图标：PNG 更紧凑、SVG 源可用、UI emoji 已改为内联 SVG', ()
   const files = [];
   Object.values(manifest.action.default_icon).forEach((f) => files.push(f));
   Object.values(manifest.icons).forEach((f) => files.push(f));
-  assert.ok(files.includes('icons/icon.svg'), '清单应包含 SVG 图标源');
-  assert.ok(require('fs').existsSync(require('path').resolve(__dirname, '..', 'icons/icon.svg')), 'SVG 图标文件应存在');
+  // Chrome 扩展 manifest 的 icons 键只能是数字尺寸，不能放 SVG/any；SVG 仅作矢量源保留。
+  assert.ok(!files.includes('icons/icon.svg'), 'manifest 不应包含 SVG 图标引用（扩展不支持）');
+  assert.ok(Object.values(manifest.action.default_icon).every((f) => Object.keys(manifest.action.default_icon).every((k) => /^\d+$/.test(k))),
+    'default_icon 的键必须全是数字尺寸');
+  assert.ok(require('fs').existsSync(require('path').resolve(__dirname, '..', 'icons/icon.svg')), 'SVG 矢量源文件应存在');
   ['16', '48', '128'].forEach((s) => assert.ok(require('fs').existsSync(require('path').resolve(__dirname, '..', 'icons/icon' + s + '.png')), 'PNG 回退应保留'));
 
   const svg = read('icons/icon.svg');
