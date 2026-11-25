@@ -895,8 +895,7 @@ test('E3：命中统计 = salary + blacklist + keyword，并同步刷新 keyword
 test('F1：manifest 权限严格 ["storage"]，无越权 API', () => {
   const m = JSON.parse(read('manifest.json'));
   assert.deepEqual(m.permissions, ['storage']);
-  assert.deepEqual(m.background, { service_worker: 'src/background/background.js' },
-    '仅允许夸克兼容 service worker');
+  assert.equal(hasOwn(m, 'background'), false);
   assert.equal(hasOwn(m, 'host_permissions'), false);
   assert.equal(hasOwn(m, 'optional_permissions'), false);
   const code = ['src/popup/popup.js', 'src/manage/manage.js', 'src/content/content.js']

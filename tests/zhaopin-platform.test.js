@@ -279,9 +279,7 @@ test('manifest：新增智联匹配，BOSS 匹配、脚本顺序与权限边界�
   const m = JSON.parse(read('manifest.json'));
   const script = m.content_scripts[0];
   assert.deepEqual(m.permissions, ['storage'], '权限仍应仅 storage');
-  assert.deepEqual(m.background, { service_worker: 'src/background/background.js' },
-    '后台仅允许夸克兼容 service worker');
-  assert.ok(!m.host_permissions, '不得新增网络权限');
+  assert.ok(!m.background && !m.host_permissions, '不得新增后台或网络权限');
   assert.ok(script.matches.includes('https://www.zhipin.com/web/geek/jobs*'));
   assert.ok(script.matches.includes('https://www.zhipin.com/web/geek/recommend*'));
   assert.ok(script.matches.includes('https://www.zhaopin.com/jobs*'), '新增目标智联页面匹配');

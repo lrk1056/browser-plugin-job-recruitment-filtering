@@ -43,20 +43,6 @@
    * 所有存储读写都携带该值，保证 BOSS / 智联数据互不混显。
    */
   var currentPlatform = (storageApi && storageApi.DEFAULT_PLATFORM) || 'boss';
-  /**
-   * 夸克兼容：独立 popup 窗口由后台打开时通过 `?sourceTabId=` 带入工具栏点击时的来源标签页。
-   * 普通 Chrome Popup 没有该参数，仍按当前活动标签页探测。
-   */
-  var sourceTabId = (function () {
-    try {
-      var search = typeof location !== 'undefined' && location.search ? location.search : '';
-      var match = /[?&]sourceTabId=(\d+)/.exec(search);
-      var id = match ? Number(match[1]) : NaN;
-      return Number.isInteger(id) && id > 0 ? id : null;
-    } catch (err) {
-      return null;
-    }
-  })();
 
   if (!storageApi || !blacklistApi) {
     document.addEventListener('DOMContentLoaded', function () {
@@ -188,11 +174,12 @@
   }
 
   /**
-   * 查询当前窗口的活动标签页。所有异常与 Promise 拒绝都归一化为空数组。
+   * 安全查询当前标签页：无论 API 缺失、回调返回空值、回调内抛错还是
+   * Promise 拒绝，都归一化为空数组交给调用方，避免 undefined.id 逃逸到扩展错误页。
    * @param {function(Array): void} callback 接收标签数组的回调
    * @param {function(Error): void} [onError] 通道异常回调
    */
-  function queryActiveTabFromWindow(callback, onError) {
+  function queryActiveTab(callback, onError) {
     if (typeof chrome === 'undefined' || !chrome.tabs || typeof chrome.tabs.query !== 'function') {
       callback([]);
       return;
@@ -231,56 +218,6 @@
       });
     } catch (err) {
       finish([], err);
-    }
-  }
-
-  /**
-   * 安全查询当前标签页：优先使用夸克兼容窗口带入的来源 tab，
-   * 来源 tab 被关闭或读取失败时退回当前窗口活动 tab。
-   * @param {function(Array): void} callback 接收标签数组的回调
-   * @param {function(Error): void} [onError] 通道异常回调
-   */
-  function queryActiveTab(callback, onError) {
-    var canGetTab = typeof chrome !== 'undefined' && chrome.tabs &&
-      typeof chrome.tabs.get === 'function';
-    if (sourceTabId == null || !canGetTab) {
-      queryActiveTabFromWindow(callback, onError);
-      return;
-    }
-    var settled = false;
-    function fallback() {
-      if (settled) {
-        return;
-      }
-      settled = true;
-      queryActiveTabFromWindow(callback, onError);
-    }
-    try {
-      var pending = chrome.tabs.get(sourceTabId, function (tab) {
-        try {
-          void (chrome.runtime && chrome.runtime.lastError); // 消费 lastError，避免控制台告警
-        } catch (err) {
-          // 忽略 lastError 读取异常
-        }
-        if (settled) {
-          return;
-        }
-        settled = true;
-        if (!tab || tab.id == null) {
-          queryActiveTabFromWindow(callback, onError);
-          return;
-        }
-        try {
-          callback([tab]);
-        } catch (callbackErr) {
-          if (typeof onError === 'function') {
-            onError(callbackErr);
-          }
-        }
-      });
-      consumePromise(pending, fallback);
-    } catch (err) {
-      fallback();
     }
   }
 

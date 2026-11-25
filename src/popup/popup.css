@@ -61,7 +61,6 @@ body {
 
 body {
   width: 400px;
-  margin: 0 auto;
   min-height: 100vh;
   max-height: 600px;
   overflow-y: auto;

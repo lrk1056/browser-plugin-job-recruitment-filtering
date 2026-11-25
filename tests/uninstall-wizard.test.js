@@ -277,12 +277,11 @@ test('没误伤：两页面 <script> 依赖顺序、三 Tab 结构、列表/备�
 
 
 
-test('manifest：权限严格 ["storage"]，后台仅夸克兼容 worker / 无 host_permissions / optional tabs', () => {
+test('manifest：权限严格 ["storage"]，无 background / host_permissions / optional tabs', () => {
   const raw = read('manifest.json');
   const m = JSON.parse(raw);
   assert.deepEqual(m.permissions, ['storage']);
-  assert.deepEqual(m.background, { service_worker: 'src/background/background.js' },
-    '后台仅允许夸克兼容 service worker');
+  assert.ok(!m.background, '不得新增 background');
   assert.ok(!m.host_permissions || m.host_permissions.length === 0);
   assert.ok(!m.optional_permissions || !m.optional_permissions.includes('tabs'));
   assert.ok(!/setUninstallURL|chrome\.management|boss-filter/.test(raw));

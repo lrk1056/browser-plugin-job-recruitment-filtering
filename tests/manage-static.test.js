@@ -40,8 +40,7 @@ test('manifest：options_ui 指向管理页，权限精确为 storage', () => {
   assert.deepEqual(m.options_ui, { page: 'src/manage/manage.html', open_in_tab: true });
   assert.ok(exists(m.options_ui.page), 'options_ui 指向的页面必须存在');
   assert.ok(!m.host_permissions || m.host_permissions.length === 0);
-  assert.deepEqual(m.background, { service_worker: 'src/background/background.js' },
-    '仅允许夸克兼容 service worker');
+  assert.ok(!m.background, '不应新增 background 常驻脚本');
 });
 
 test('src/manage 三文件存在，HTML 的脚本/CSS 引用路径有效', () => {

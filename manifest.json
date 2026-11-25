@@ -5,9 +5,6 @@
   "version": "1.0.0",
   "description": "在 BOSS 直聘、智联招聘、猎聘的招聘列表中按规则隐藏职位，并维护各平台独立的黑名单；全程本地展示层操作，不联网、不调用官方接口。",
   "permissions": ["storage"],
-  "background": {
-    "service_worker": "src/background/background.js"
-  },
   "action": {
     "default_popup": "src/popup/popup.html",
     "default_title": "多平台职位过滤清单",

@@ -699,11 +699,10 @@ test('零越界：核心红线文件能力完好，管理页四 Tab 结构与筛
   assert.ok(mgrJs.includes('filterBlacklist'), '管理页仍应调用 filterBlacklist');
 });
 
-test('零越界：manifest 权限严格 ["storage"]，后台仅夸克兼容 worker / 无 host / optional tabs / 网络与卸载 API', () => {
+test('零越界：manifest 权限严格 ["storage"]，无 background / host / optional tabs / 网络与卸载 API', () => {
   const m = JSON.parse(read('manifest.json'));
   assert.deepEqual(m.permissions, ['storage'], '权限必须精确为 ["storage"]');
-  assert.deepEqual(m.background, { service_worker: 'src/background/background.js' },
-    '后台仅允许夸克兼容 service worker');
+  assert.ok(!m.background, '不得有常驻后台脚本');
   assert.ok(!m.host_permissions || m.host_permissions.length === 0, '不得声明 host_permissions');
   assert.ok(!m.optional_permissions || !m.optional_permissions.includes('tabs'), '不得变相申请 tabs 权限');
   const allCode = [POPUP_JS, 'src/manage/manage.js', 'src/content/content.js']

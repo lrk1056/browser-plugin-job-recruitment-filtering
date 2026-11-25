@@ -36,7 +36,7 @@
 
 ### 为什么不会触发账号级风控
 
-本插件只在**页面展示层**工作：对职位卡片做 `display:none` 隐藏 / 恢复，并注入两个供用户手动点击的悬浮按钮。它**不**拦截、伪造或重放任何网络请求，**不**调用 BOSS 官方的隐私屏蔽 / 举报功能，**不**模拟登录、沟通、投递、刷新等任何自动化行为，也没有常驻轮询或定时任务；仅有一个事件驱动的夸克兼容 service worker（只在夸克下把默认 Popup 改为独立窗口，见下文）。因此不存在触发服务端账号风控的行为基础——平台看到的仍然是同一个真人用户在同一页面上正常浏览，仅仅是部分卡片在浏览器本地被隐藏。
+本插件只在**页面展示层**工作：对职位卡片做 `display:none` 隐藏 / 恢复，并注入两个供用户手动点击的悬浮按钮。它**不**拦截、伪造或重放任何网络请求，**不**调用 BOSS 官方的隐私屏蔽 / 举报功能，**不**模拟登录、沟通、投递、刷新等任何自动化行为，也没有后台常驻脚本或定时任务。因此不存在触发服务端账号风控的行为基础——平台看到的仍然是同一个真人用户在同一页面上正常浏览，仅仅是部分卡片在浏览器本地被隐藏。
 
 ### 已做的痕迹收敛
 
@@ -46,7 +46,7 @@
 - **观察范围收敛**：`MutationObserver` 挂在 `documentElement` 上，**只监听 `childList + subtree`**，不再监听 `characterData`；回调里按卡片 / 列表容器选择器过滤节点，只有相关增删才触发防抖重扫。挂到 `documentElement` 而非某个列表容器，是为了耐受站内路由对 `<head>` / 列表区域的整体替换——旧容器上的观察者会随容器一起失效。搜索框输入、聊天输入等无关文本变化不会触发回调；薪资文本就地变化由配置变化时的全量重算路径覆盖。
 - **样式自愈（无需手动刷新）**：从首页 / 推荐页经站内跳转到职位列表页时，站点可能替换 `<head>` 并移除 manifest 注入的 `content.css`，导致悬浮按钮退化成浏览器默认灰框。`content.js` 内嵌一份与 `content.css` 逐字一致的样式副本（由 `tests/spa-navigation.test.js` 强制同步），先于按钮注入写入固定 id 的 `<style jk-runtime-style>`；全局观察者发现样式节点失联即重建，`popstate` 路由回退与每次卡片扫描也会顺带校验。全程不调用 `fetch` / XHR，不产生任何网络请求。
 - **首屏注入不依赖异步配置**：`init()` 先做一次纯 DOM 的**即时首扫**（发现卡片并注入按钮），随后才异步读取 `chrome.storage` 套用真实阈值 / 开关 / 黑名单。原因是 `content_scripts` 以 `document_idle` 注入时 `window.load` 往往已派发、且首次 `storage` 读取可能挂起，若把首次扫描挂在 `await getAllData()` 之后，就会出现「卡片已显示但按钮不出现、刷新后才恢复」。配置就绪前 `configReady=false`，卡片一律不隐藏，避免用默认 5K 阈值产生可见闪烁；`readyState==='complete'` 时不再注册永远不会被触发的 `load` 监听。由 `tests/first-paint.test.js` 防回归。
-- **权限最小化**：`manifest.json` 只申请 `storage` 权限，已移除 `host_permissions`（`content_scripts.matches` 已足以在目标页注入），无 `webRequest` / `declarativeNetRequest` / `proxy` / `tabs` 等网络拦截类权限。`background` 仅包含一个事件驱动的夸克兼容 service worker，不常驻轮询、不联网。独立管理页通过 `options_ui` 注册，未新增任何权限。
+- **权限最小化**：`manifest.json` 只申请 `storage` 权限，已移除 `host_permissions`（`content_scripts.matches` 已足以在目标页注入），无 `webRequest` / `declarativeNetRequest` / `proxy` / `tabs` 等网络拦截类权限，也无 `background` 常驻脚本。独立管理页通过 `options_ui` 注册，未新增任何权限，也不联网。
 - **层级收敛**：悬浮按钮与 Toast 的 `z-index` 从接近最大值的 `2147483000` 降为 `10000`，避免遮挡平台自身的弹窗与登录框。
 
 ### 合规提示
@@ -67,14 +67,6 @@
 3. 点击「加载已解压的扩展程序」，选择本目录（`job-filter-list/`）。
 4. 打开目标页面：BOSS 直聘 <https://www.zhipin.com/web/geek/jobs?ka=header-jobs>，或智联招聘 <https://www.zhaopin.com/jobs/?pageMode=recommend&jl=530&sl=25001%2C35000>。
 5. 点击工具栏图标打开 Popup 进行设置。
-
-### 夸克浏览器兼容
-
-夸克会把扩展默认 Popup 嵌入 `quark://extensions/?entry=ext_panel#/` 的插件面板。该面板没有真实标签页，夸克内置的 Quark AI 内容脚本在读取 `sender.tab.id` 时会抛错，并在扩展错误页留下 `Cannot read properties of undefined (reading 'id')`。
-
-本扩展在 `src/background/background.js` 中做了最小兼容：**仅在夸克环境**关闭默认 Popup，工具栏点击改为打开独立的 popup 窗口，并通过 `?sourceTabId=` 把点击时的来源标签页带入窗口，平台识别、统计与筛选功能保持不变。Chrome / Edge 仍使用原生默认 Popup，行为不变；不新增权限、不联网。
-
-夸克安装步骤：打开 `quark://extensions`（或菜单中的「插件管理」）→ 开启开发者模式 → 加载已解压的扩展程序 → 选择本目录。代码更新后同样点一次「重新加载」。
 
 > **代码更新后**：在 `chrome://extensions` 对本扩展点一次「重新加载」。这是浏览器加载新扩展代码的唯一方式，
 > 与「刷新网页」不同；完成这一次重载后，之后从首页 / 推荐页站内跳转到职位列表页无需再手动刷新网页，
