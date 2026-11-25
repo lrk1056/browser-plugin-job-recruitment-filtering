@@ -589,9 +589,11 @@
     if (typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.getURL) {
       url = chrome.runtime.getURL('src/manage/manage.html');
     }
-    // 携带当前平台与用户正在看的 Tab：管理页据此自动落到对应平台标签。
+    // 携带当前平台与用户正在看的 Tab，并显式声明一级模块为「平台管理」：
+    // 三个黑名单是平台模块下的子项，备份与恢复为平级一级模块，需从管理页顶部单独进入。
     var activeTab = $('tabJob') && $('tabJob').classList.contains('is-active') ? 'job' : 'company';
-    url += '?platform=' + encodeURIComponent(currentPlatform) + '&tab=' + encodeURIComponent(activeTab);
+    url += '?module=platform&platform=' + encodeURIComponent(currentPlatform) +
+      '&tab=' + encodeURIComponent(activeTab);
     if (typeof chrome !== 'undefined' && chrome.tabs && chrome.tabs.create) {
       try {
         chrome.tabs.create({ url: url });

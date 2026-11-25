@@ -22,7 +22,24 @@
   <div id="jkStatus" class="jk-status" role="status" aria-live="polite"></div>
 
   <main class="jk-main">
-    <!-- 四 Tab：列表页（公司 / 岗位名称关键字 / 岗位）与备份页彻底分离。切换只切换面板可见性，不读写任何数据。 -->
+    <!-- 一级模块导航：平台管理（其下挂三个黑名单子项）/ 备份与恢复（平级一级模块）。
+         保留下方 jk-tabs 的四个 Tab 原样，作为各模块内的实际内容切换，兼容既有路由与测试契约。 -->
+    <nav class="jk-modules" role="tablist" aria-label="管理模块">
+      <button type="button" id="jkModulePlatform" class="jk-module is-active" role="tab"
+              data-module="platform" aria-selected="true" aria-controls="jkModulePlatformPanel">平台管理</button>
+      <button type="button" id="jkModuleBackup" class="jk-module" role="tab"
+              data-module="backup" aria-selected="false" aria-controls="jkPanelBackup">备份与恢复</button>
+    </nav>
+
+    <!-- 二级导航：平台模块下的三个黑名单管理项 -->
+    <div class="jk-subnav" id="jkPlatformSubnav" role="group" aria-label="平台管理下的黑名单子项">
+      <span class="jk-subnav-label">黑名单管理（当前平台：<b id="jkSubnavPlatformName">BOSS直聘</b>）</span>
+      <button type="button" class="jk-subnav-btn is-active" data-subtab="company">公司黑名单</button>
+      <button type="button" class="jk-subnav-btn" data-subtab="keyword">岗位名称关键字黑名单</button>
+      <button type="button" class="jk-subnav-btn" data-subtab="job">岗位黑名单</button>
+    </div>
+
+    <!-- 四个 Tab 保留原有结构/id/顺序，供实际内容面板切换使用；一级模块可见性由 JS 控制。 -->
     <div class="jk-tabs" role="tablist" aria-label="黑名单管理分区">
       <button type="button" id="jkTabCompany" class="jk-tab is-active" role="tab"
               aria-selected="true" aria-controls="jkPanelCompany" data-tab="company">公司黑名单</button>

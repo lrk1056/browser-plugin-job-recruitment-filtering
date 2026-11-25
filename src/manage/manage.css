@@ -727,3 +727,86 @@ body {
   font-weight: 500;
   vertical-align: 2px;
 }
+
+/* ── 一级模块导航 / 二级子项导航 ────────────────────────────────────── */
+/* 层级：平台管理（其下三个黑名单子项）与备份与恢复同级。 */
+.jk-modules {
+  display: flex;
+  gap: 6px;
+  margin: 0 0 12px;
+  padding: 6px;
+  border: 1px solid var(--jk-border);
+  border-radius: 12px;
+  background: #ffffff;
+}
+
+.jk-module {
+  appearance: none;
+  flex: 0 1 auto;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  padding: 10px 22px;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--jk-muted);
+  background: transparent;
+  cursor: pointer;
+  transition: background .15s, color .15s, border-color .15s;
+}
+
+.jk-module:hover { color: var(--jk-primary); background: var(--jk-primary-soft); }
+
+.jk-module.is-active {
+  border-color: var(--jk-primary-border);
+  background: var(--jk-primary-soft);
+  color: var(--jk-primary);
+}
+
+.jk-module:focus-visible { outline: 2px solid var(--jk-primary); outline-offset: -2px; }
+
+.jk-subnav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 12px;
+  padding: 8px 12px;
+  border: 1px solid var(--jk-border);
+  border-left: 3px solid var(--jk-primary);
+  border-radius: 10px;
+  background: var(--jk-primary-soft);
+}
+
+/* 备份模块激活时隐藏平台子导航（备份是平级一级模块，不隶属平台） */
+body[data-module="backup"] .jk-subnav { display: none; }
+
+.jk-subnav-label {
+  margin-right: 6px;
+  color: var(--jk-primary-text);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.jk-subnav-btn {
+  appearance: none;
+  border: 1px solid var(--jk-primary-border);
+  border-radius: 999px;
+  padding: 5px 12px;
+  font: inherit;
+  font-size: 12px;
+  color: var(--jk-primary-text);
+  background: #ffffff;
+  cursor: pointer;
+  transition: background .15s, color .15s;
+}
+
+.jk-subnav-btn.is-active {
+  background: var(--jk-primary);
+  border-color: var(--jk-primary);
+  color: #ffffff;
+  font-weight: 600;
+}
+
+/* 一级模块为备份时，隐藏四个 Tab 栏（备份面板独立展示，不再混在黑名单 Tab 里） */
+body[data-module="backup"] .jk-tabs { display: none; }

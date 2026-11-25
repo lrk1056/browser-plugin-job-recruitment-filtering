@@ -1,0 +1,368 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>集中备份与恢复 · 交互原型</title>
+<style>
+  :root{--primary:#2563eb;--ink:#1f2937;--muted:#6b7280;--line:#e5e7eb;--bg:#f4f6fb;--surface:#fff;--green:#16a34a;--green-soft:#dcfce7;--orange:#ea580c;--blue:#2563eb;--red:#dc2626;--radius:12px}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;font-size:14px;line-height:1.6}
+  .wrap{max-width:1080px;margin:0 auto;padding:24px 24px 80px}
+  .hero{padding:24px 28px;border-radius:16px;background:linear-gradient(135deg,#1e3a8a,#2563eb 55%,#3b82f6);color:#fff}
+  .hero h1{margin:0 0 6px;font-size:22px}
+  .hero p{margin:0;font-size:13px;opacity:.85}
+  .notice{margin:16px 0;padding:12px 16px;border:1px solid #fcd34d;border-left:4px solid #f59e0b;border-radius:10px;background:#fffbeb;font-size:12.5px;color:#78350f}
+  .notice b{color:#92400e}
+  .toc{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0 28px}
+  .toc a{padding:6px 12px;border-radius:8px;background:#fff;border:1px solid var(--line);color:var(--primary);text-decoration:none;font-size:12px}
+  h2{font-size:18px;margin:38px 0 14px}
+  h2 small{font-weight:400;color:var(--muted);font-size:12px;margin-left:8px}
+  .app{border:1px solid var(--line);border-radius:14px;background:#fff;overflow:hidden;box-shadow:0 8px 24px rgba(15,23,42,.06)}
+  .tabs{display:flex;gap:4px;padding:0 18px;border-bottom:1px solid var(--line);background:#fafbff}
+  .tabs button{border:0;background:transparent;padding:12px 16px;font:inherit;font-size:13px;color:var(--muted);cursor:pointer;border-bottom:2px solid transparent}
+  .tabs button.active{color:var(--primary);border-bottom-color:var(--primary);font-weight:600}
+  .body{padding:18px}
+  .banner{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:18px}
+  .pcard{border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+  .pcard .h{display:flex;align-items:center;gap:8px;font-weight:600;font-size:13px;margin-bottom:6px}
+  .dot{width:9px;height:9px;border-radius:50%;display:inline-block}
+  .dot.boss{background:var(--green)}.dot.zhaopin{background:var(--blue)}.dot.liepin{background:var(--orange)}
+  .pcard .m{font-size:11.5px;color:var(--muted)}
+  .section{border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:16px}
+  .section h3{margin:0 0 4px;font-size:15px}
+  .section .sdesc{margin:0 0 14px;color:var(--muted);font-size:12px}
+  .checks{display:flex;flex-wrap:wrap;gap:10px;margin:10px 0}
+  .chip{cursor:pointer;user-select:none;padding:7px 14px;border:1px solid var(--line);border-radius:999px;background:#fff;font-size:12.5px;display:inline-flex;align-items:center;gap:6px;transition:.15s}
+  .chip input{display:none}
+  .chip.on{border-color:var(--primary);background:#eff6ff;color:var(--primary);font-weight:600}
+  .chip.boss.on{border-color:var(--green);background:var(--green-soft);color:#15803d}
+  .chip.liepin.on{border-color:var(--orange);background:#fff7ed;color:#c2410c}
+  .btn{appearance:none;border:1px solid var(--line);border-radius:8px;padding:8px 16px;font:inherit;font-size:13px;cursor:pointer;background:#fff;color:var(--ink);transition:.15s}
+  .btn:hover{border-color:var(--primary);color:var(--primary)}
+  .btn.primary{background:var(--primary);border-color:var(--primary);color:#fff}
+  .btn.primary:hover{background:#1d4ed8;color:#fff}
+  .btn:disabled{opacity:.45;cursor:not-allowed}
+  .btn.ghost{background:#f9fafb}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  .progress{border:1px dashed var(--line);border-radius:10px;padding:12px;margin-top:12px;display:none}
+  .progress.show{display:block}
+  .prow{display:flex;align-items:center;gap:10px;padding:6px 0;font-size:12px}
+  .prow .name{width:96px;font-weight:500}
+  .bar{flex:1;height:7px;border-radius:999px;background:#eef2f7;overflow:hidden}
+  .bar>i{display:block;height:100%;width:0;background:var(--primary);transition:width .5s ease}
+  .badge{padding:2px 8px;border-radius:999px;font-size:11px;font-weight:600;background:#f1f5f9;color:#475569;white-space:nowrap}
+  .badge.run{background:#dbeafe;color:#1d4ed8}.badge.done{background:var(--green-soft);color:#15803d}.badge.skip{background:#f1f5f9;color:#94a3b8}.badge.err{background:#fee2e2;color:#b91c1c}
+  table{width:100%;border-collapse:collapse;font-size:12.5px;margin-top:12px}
+  th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:left}
+  th{background:#f9fafb;color:var(--muted);font-weight:600}
+  tr.total td{font-weight:700;background:#f8fafc}
+  .filebox{border:2px dashed var(--line);border-radius:10px;padding:16px;text-align:center;color:var(--muted);font-size:12.5px;cursor:pointer;transition:.15s}
+  .filebox:hover{border-color:var(--primary);color:var(--primary)}
+  .summary{margin-top:12px;border:1px solid var(--line);border-radius:10px;padding:12px;background:#fafbff;font-size:12px;display:none}
+  .summary.show{display:block}
+  .summary .kv{display:flex;justify-content:space-between;padding:3px 0}
+  .summary .kv b{font-weight:600}
+  .conflict{margin-top:12px;padding:10px 12px;border-radius:8px;background:#fff7ed;border:1px solid #fed7aa;color:#9a3412;font-size:12px}
+  .result{margin-top:12px;display:none}
+  .result.show{display:block}
+  .statusline{margin-top:10px;font-size:12.5px;padding:8px 12px;border-radius:8px;display:none}
+  .statusline.show{display:block}
+  .statusline.ok{background:var(--green-soft);color:#15803d}
+  .statusline.err{background:#fee2e2;color:#b91c1c}
+  details{margin-top:16px;border:1px solid var(--line);border-radius:10px;padding:10px 14px}
+  summary{cursor:pointer;font-size:13px;font-weight:600}
+  .mask{position:fixed;inset:0;background:rgba(15,23,42,.5);display:none;align-items:center;justify-content:center;z-index:99}
+  .mask.show{display:flex}
+  .dialog{width:min(520px,92vw);background:#fff;border-radius:14px;padding:22px;box-shadow:0 20px 60px rgba(0,0,0,.25)}
+  .dialog h3{margin:0 0 10px;font-size:17px}
+  .dialog ul{padding-left:20px;font-size:13px;color:#374151}
+  .dialog .warn{background:#fff7ed;border:1px solid #fed7aa;color:#9a3412;padding:10px 12px;border-radius:8px;font-size:12px;margin:12px 0}
+  .dialog .act{display:flex;justify-content:flex-end;gap:10px;margin-top:16px}
+  .note{font-size:12px;color:var(--muted);margin-top:8px}
+  code{background:#f1f5f9;padding:1px 5px;border-radius:4px;font-size:11.5px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="hero">
+    <h1>集中备份与恢复 · 交互原型</h1>
+    <p>三平台统一入口 · 单个总备份文件 · 按范围恢复 · 仅跳过不覆盖 · 结果按平台汇总。本页为静态原型，数据为模拟。</p>
+  </div>
+
+  <div class="notice">
+    <b>决策口径说明：</b>需求原文提到「新增 / 恢复 / 跳过」三个数，但已确认采用合并口径——结果只展示 <b>写入 / 跳过</b> 两列（写入 = 实际新增落库数；恢复与新增合并）。若需要单独「恢复」数，需要额外记录删除墓碑，列为二期。
+  </div>
+
+  <div class="toc">
+    <a href="#page">页面结构</a><a href="#flow">交互流程</a><a href="#state">关键状态</a><a href="#error">异常与确认</a><a href="#result">结果提示</a>
+  </div>
+
+  <h2 id="page">页面结构 <small>管理页一级模块「备份与恢复」内的真实交互（与「平台管理」平级）↓</small></h2>
+  <div class="app">
+    <div class="tabs" style="gap:6px">
+      <button type="button" style="border:1px solid var(--line);border-radius:8px">平台管理</button>
+      <button type="button" class="active" style="border:1px solid var(--primary);background:#eff6ff;color:var(--primary);border-radius:8px">备份与恢复（一级模块）</button>
+    </div>
+    <div style="padding:10px 18px 0;color:var(--muted);font-size:12px">平台管理下：公司黑名单 / 岗位名称关键字黑名单 / 岗位黑名单（子级）　·　备份与恢复与之平级</div>
+    <div class="body">
+      <div class="banner" id="banner"></div>
+
+      <div class="section">
+        <h3>① 备份导出</h3>
+        <p class="sdesc">勾选要纳入备份的平台与内容，生成一个包含三平台数据的总备份文件。</p>
+        <div>
+          <span class="note">备份范围：</span>
+          <div class="checks" id="exportScope"></div>
+        </div>
+        <div>
+          <span class="note">备份内容：</span>
+          <div class="checks" id="exportContent">
+            <label class="chip on"><input type="checkbox" checked data-content="companies">公司黑名单</label>
+            <label class="chip on"><input type="checkbox" checked data-content="jobs">岗位黑名单</label>
+            <label class="chip on"><input type="checkbox" checked data-content="keywords">关键词黑名单</label>
+            <span class="chip" style="cursor:not-allowed;opacity:.6">设置（不备份）</span>
+          </div>
+        </div>
+        <button type="button" class="btn primary" id="exportBtn">生成备份文件</button>
+        <div class="progress" id="exportProgress"></div>
+        <div class="statusline" id="exportStatus"></div>
+      </div>
+
+      <div class="section">
+        <h3>② 恢复导入</h3>
+        <p class="sdesc">选择总备份文件，勾选要写入的平台；未勾选的平台完全不落地。</p>
+        <div class="filebox" id="fileBox">点击选择备份文件（.json）</div>
+        <div class="summary" id="fileSummary"></div>
+        <div style="margin-top:12px">
+          <span class="note">目标平台：</span>
+          <div class="checks" id="importScope"></div>
+        </div>
+        <div class="conflict">冲突策略：<b>仅跳过，不覆盖</b>。同名公司 / 同键岗位 / 同名关键词将跳过，保留本地已有数据。</div>
+        <div style="margin-top:12px">
+          <button type="button" class="btn primary" id="importBtn" disabled>开始恢复</button>
+        </div>
+        <div class="progress" id="importProgress"></div>
+        <div class="statusline" id="importStatus"></div>
+        <div class="result" id="importResult"></div>
+      </div>
+
+      <details>
+        <summary>旧版格式兼容（v1 companies.json / jobs.json）</summary>
+        <p class="note">旧文件无平台字段，恢复时只写入所选的单个平台。保留原按钮与 id，行为不变。</p>
+        <div class="checks">
+          <button type="button" class="btn ghost">导出公司黑名单（旧）</button>
+          <button type="button" class="btn ghost">导入公司黑名单（旧）</button>
+          <button type="button" class="btn ghost">导出职位黑名单（旧）</button>
+          <button type="button" class="btn ghost">导入职位黑名单（旧）</button>
+        </div>
+      </details>
+    </div>
+  </div>
+
+  <h2 id="flow">核心交互流程</h2>
+  <div class="app" style="padding:18px;font-size:13px">
+    <p><b>备份：</b><code>idle → reading（逐平台读取，进度行更新）→ running（组装 v2）→ done（下载 + 统计）</code></p>
+    <p><b>恢复：</b><code>idle → validating（解析 + 展示摘要）→ 二次确认 → running（逐平台串行写入）→ done（结果表）</code></p>
+    <p class="note">为什么串行：三平台共用同一个 <code>bossFilterData</code> 存储键，并发写会互相覆盖。</p>
+  </div>
+
+  <h2 id="state">关键状态</h2>
+  <div class="app" style="padding:18px;font-size:12.5px">
+    <pre style="margin:0;white-space:pre-wrap">scope: string[]                       // 勾选平台
+include: {companies,jobs,keywords}    // 备份内容（设置恒 false）
+phase: idle|reading|validating|running|done|error
+file / backup / backupMeta           // 文件与解析结果
+tasks: [{platform,status,added,skipped,error}]
+result: {perPlatform:{...},overall:{added,skipped},failedPlatforms:[]}
+busy: boolean                         // 任务中禁用所有写按钮与勾选</pre>
+  </div>
+
+  <h2 id="error">异常与二次确认</h2>
+  <div class="app" style="padding:18px;font-size:13px">
+    <p><b>二次确认（必弹）：</b>点击「开始恢复」后显示文件名、版本、时间、包含平台与条数、目标平台、未写入平台、冲突策略；v1 文件额外提示"无平台信息，只写入所选单平台"。</p>
+    <table>
+      <thead><tr><th>异常</th><th>处理</th></tr></thead>
+      <tbody>
+        <tr><td>JSON 解析失败</td><td>不进确认层，红字提示，按钮禁用</td></tr>
+        <tr><td>format 不支持 / version 过高</td><td>拒绝，提示来源不明或版本更高</td></tr>
+        <tr><td>勾选平台不在文件中</td><td>标记「无数据 / 跳过」，不算失败</td></tr>
+        <tr><td>空数组字段</td><td>不执行清空本地（仅跳过语义）</td></tr>
+        <tr><td>单平台写入失败</td><td>记录错误并继续其它平台，汇总标出</td></tr>
+        <tr><td>任务中重复点击 / 改勾选</td><td>busy 锁定，禁用</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2 id="result">完成结果提示</h2>
+  <div class="app" style="padding:18px;font-size:13px">
+    <p>按平台 + 整体展示「写入 / 跳过」，列：公司、岗位、关键词、小计。</p>
+    <table>
+      <thead><tr><th>平台</th><th>公司</th><th>岗位</th><th>关键词</th><th>小计</th></tr></thead>
+      <tbody>
+        <tr><td>BOSS直聘</td><td>3 / 2</td><td>1 / 0</td><td>0 / 1</td><td>4 / 3</td></tr>
+        <tr><td>智联招聘</td><td colspan="4" style="color:#94a3b8">未勾选 · 未写入</td></tr>
+        <tr><td>猎聘</td><td>5 / 1</td><td>2 / 3</td><td>1 / 0</td><td>8 / 4</td></tr>
+        <tr class="total"><td>合计</td><td>8 / 3</td><td>3 / 3</td><td>1 / 1</td><td>12 / 7</td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="mask" id="confirmMask">
+  <div class="dialog">
+    <h3>确认恢复备份</h3>
+    <div id="confirmBody" style="font-size:13px"></div>
+    <div class="warn">冲突策略：同名公司 / 同键岗位 / 同名关键词将<b>跳过</b>，不会覆盖本地已有数据。</div>
+    <div class="act"><button type="button" class="btn" id="confirmCancel">取消</button><button type="button" class="btn primary" id="confirmOk">确认恢复</button></div>
+  </div>
+</div>
+
+<script>
+(function(){
+  'use strict';
+  var PLATFORMS=[
+    {key:'boss',name:'BOSS直聘',counts:{companies:12,jobs:8,keywords:3}},
+    {key:'zhaopin',name:'智联招聘',counts:{companies:5,jobs:2,keywords:3}},
+    {key:'liepin',name:'猎聘',counts:{companies:7,jobs:4,keywords:3}}
+  ];
+  var $=function(id){return document.getElementById(id)};
+  var state={exportScope:['boss','zhaopin','liepin'],importScope:['boss','zhaopin','liepin'],file:null,busy:false};
+
+  function renderBanner(){
+    $('banner').innerHTML=PLATFORMS.map(function(p){
+      return '<div class="pcard"><div class="h"><i class="dot '+p.key+'"></i>'+p.name+'</div>'+
+        '<div class="m">公司 '+p.counts.companies+' / 岗位 '+p.counts.jobs+' / 关键词 '+p.counts.keywords+'</div></div>';
+    }).join('');
+  }
+  function chips(container,list,selected,onToggle,cls){
+    $(container).innerHTML=list.map(function(p){
+      var on=selected.indexOf(p.key)!==-1;
+      return '<label class="chip '+(cls||'')+' '+p.key+(on?' on':'')+'" data-platform="'+p.key+'">'+
+        '<input type="checkbox" '+(on?'checked':'')+'>'+p.name+'</label>';
+    }).join('');
+    Array.prototype.forEach.call($(container).querySelectorAll('.chip'),function(el){
+      el.addEventListener('click',function(e){e.preventDefault();onToggle(el.getAttribute('data-platform'));});
+    });
+  }
+  function toggle(arr,key,container,setter){
+    var i=arr.indexOf(key);
+    if(i>=0){if(arr.length===1){return} arr.splice(i,1)}else{arr.push(key)}
+    setter(arr); renderAll();
+  }
+  function renderExport(){
+    chips('exportScope',PLATFORMS,state.exportScope,function(k){toggle(state.exportScope,k,'exportScope',function(v){state.exportScope=v})});
+  }
+  function renderImport(){
+    chips('importScope',PLATFORMS,state.importScope,function(k){toggle(state.importScope,k,'importScope',function(v){state.importScope=v})});
+    $('importBtn').disabled=!state.file||state.busy;
+  }
+  function renderAll(){renderBanner();renderExport();renderImport()}
+  renderAll();
+
+  // 备份进度模拟
+  $('exportBtn').addEventListener('click',function(){
+    if(state.busy)return;
+    state.busy=true;$('exportBtn').disabled=true;
+    var box=$('exportProgress');box.classList.add('show');
+    var days=state.exportScope.map(function(k){return PLATFORMS.find(function(p){return p.key===k})});
+    box.innerHTML=days.map(function(p){return '<div class="prow"><span class="name">'+p.name+'</span>'+
+      '<div class="bar"><i></i></div><span class="badge" data-badge="'+p.key+'">待处理</span></div>'}).join('');
+    var rows=Array.prototype.slice.call(box.querySelectorAll('.prow'));
+    var i=0;
+    function next(){
+      if(i>=rows.length){
+        var st=$('exportStatus');st.className='statusline show ok';
+        st.textContent='备份完成：共 '+days.length+' 个平台，文件 job-filter-backup-20261125-1130.json 已生成。';
+        state.busy=false;$('exportBtn').disabled=false;return;
+      }
+      var row=rows[i],p=days[i],badge=row.querySelector('[data-badge]');
+      badge.className='badge run';badge.textContent='读取中';
+      row.querySelector('i').style.width='100%';
+      setTimeout(function(){badge.className='badge done';badge.textContent='完成';i++;next()},600);
+    }
+    next();
+  });
+
+  // 文件选择模拟
+  $('fileBox').addEventListener('click',function(){
+    state.file={name:'job-filter-backup-20261125-1130.json',version:2,updatedAt:'2026-11-25 11:30',
+      data:{boss:{companies:12,jobs:8,keywords:3},zhaopin:{companies:5,jobs:2,keywords:3},liepin:{companies:7,jobs:4,keywords:3}},legacy:false};
+    var s=$('fileSummary');s.classList.add('show');
+    var f=state.file;
+    s.innerHTML='<div class="kv"><span>文件</span><b>'+f.name+'</b></div>'+
+      '<div class="kv"><span>格式 / 版本</span><b>unified-backup / v'+f.version+'</b></div>'+
+      '<div class="kv"><span>生成时间</span><b>'+f.updatedAt+'</b></div>'+
+      '<div class="kv"><span>包含平台</span><b>BOSS直聘 / 智联招聘 / 猎聘</b></div>'+
+      '<div class="kv"><span>数据条数</span><b>公司 24 · 岗位 14 · 关键词 9</b></div>';
+    renderImport();
+  });
+
+  // 恢复：二次确认
+  $('importBtn').addEventListener('click',function(){
+    if(!state.file||state.busy)return;
+    var f=state.file;
+    var targets=PLATFORMS.filter(function(p){return state.importScope.indexOf(p.key)!==-1});
+    var skipped=PLATFORMS.filter(function(p){return state.importScope.indexOf(p.key)===-1});
+    $('confirmBody').innerHTML='<ul>'+
+      '<li>文件：<b>'+f.name+'</b>（v'+f.version+'，'+f.updatedAt+'）</li>'+
+      '<li>将写入：<b>'+targets.map(function(p){return p.name}).join(' / ')+'</b></li>'+
+      '<li>不会写入：'+(skipped.length?skipped.map(function(p){return p.name}).join(' / '):'无')+'</li>'+
+      '</ul>';
+    $('confirmMask').classList.add('show');
+  });
+  $('confirmCancel').addEventListener('click',function(){$('confirmMask').classList.remove('show')});
+  $('confirmOk').addEventListener('click',function(){
+    $('confirmMask').classList.remove('show');
+    runRestore();
+  });
+
+  function runRestore(){
+    state.busy=true;renderImport();
+    var box=$('importProgress');box.classList.add('show');
+    var targets=PLATFORMS.filter(function(p){return state.importScope.indexOf(p.key)!==-1});
+    box.innerHTML=PLATFORMS.map(function(p){
+      var on=targets.indexOf(p)!==-1;
+      return '<div class="prow"><span class="name">'+p.name+'</span><div class="bar"><i></i></div>'+
+        '<span class="badge '+(on?'':'skip')+'" data-badge="'+p.key+'">'+(on?'待处理':'跳过(未勾选)')+'</span></div>';
+    }).join('');
+    var rows=Array.prototype.slice.call(box.querySelectorAll('.prow'));
+    var i=0;
+    function next(){
+      if(i>=PLATFORMS.length){
+        showResult();return;
+      }
+      var p=PLATFORMS[i],row=rows[i],badge=row.querySelector('[data-badge]');
+      if(state.importScope.indexOf(p.key)===-1){i++;next();return}
+      badge.className='badge run';badge.textContent='写入中';
+      row.querySelector('i').style.width='100%';
+      setTimeout(function(){badge.className='badge done';badge.textContent='完成';i++;next()},600);
+    }
+    next();
+  }
+
+  function showResult(){
+    var map={boss:{c:[3,2],j:[1,0],k:[0,1]},zhaopin:{c:[0,0],j:[0,0],k:[0,0]},liepin:{c:[5,1],j:[2,3],k:[1,0]}};
+    var html='<table><thead><tr><th>平台</th><th>公司</th><th>岗位</th><th>关键词</th><th>小计</th></tr></thead><tbody>';
+    var sum=[0,0];
+    PLATFORMS.forEach(function(p){
+      if(state.importScope.indexOf(p.key)===-1){html+='<tr><td>'+p.name+'</td><td colspan="4" style="color:#94a3b8">未勾选 · 未写入</td></tr>';return}
+      var m=map[p.key],sub=[m.c[0]+m.j[0]+m.k[0],m.c[1]+m.j[1]+m.k[1]];
+      sum[0]+=sub[0];sum[1]+=sub[1];
+      html+='<tr><td>'+p.name+'</td><td>'+m.c.join(' / ')+'</td><td>'+m.j.join(' / ')+'</td><td>'+m.k.join(' / ')+'</td><td>'+sub.join(' / ')+'</td></tr>';
+    });
+    html+='<tr class="total"><td>合计</td><td>8 / 3</td><td>3 / 3</td><td>1 / 1</td><td>'+sum.join(' / ')+'</td></tr></tbody></table>';
+    $('importResult').innerHTML=html;$('importResult').classList.add('show');
+    var st=$('importStatus');st.className='statusline show ok';
+    st.textContent='恢复完成：'+state.importScope.length+' 个平台成功写入，共写入 '+sum[0]+' 项、跳过 '+sum[1]+' 项重复数据。';
+    state.busy=false;renderImport();
+  }
+
+  // 内容勾选交互
+  Array.prototype.forEach.call($('exportContent').querySelectorAll('.chip input'),function(input){
+    input.addEventListener('change',function(){input.parentNode.classList.toggle('on',input.checked)});
+  });
+})();
+</script>
+</body>
+</html>

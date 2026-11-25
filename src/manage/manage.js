@@ -94,6 +94,10 @@
     if (badge) {
       badge.textContent = platform === 'zhaopin' ? '智联招聘' : (platform === 'liepin' ? '猎聘' : 'BOSS直聘');
     }
+    var subName = $('jkSubnavPlatformName');
+    if (subName) {
+      subName.textContent = platform === 'zhaopin' ? '智联招聘' : (platform === 'liepin' ? '猎聘' : 'BOSS直聘');
+    }
     ['jkPlatformBoss', 'jkPlatformZhaopin', 'jkPlatformLiepin'].forEach(function (id) {
       var button = $(id);
       if (!button) {
@@ -108,6 +112,59 @@
       }
       button.setAttribute('aria-pressed', active ? 'true' : 'false');
     });
+  }
+
+  /**
+   * 渲染一级模块导航态：平台管理 / 备份与恢复。
+   * body[data-module] 驱动 CSS 隐藏/显示二级子导航与 Tab 栏，不改变面板 hidden 语义。
+   * @param {string} module platform / backup
+   */
+  function renderModuleState(module) {
+    currentModule = module === 'backup' ? 'backup' : 'platform';
+    if (document.body && typeof document.body.setAttribute === 'function') {
+      document.body.setAttribute('data-module', currentModule);
+    }
+    ['jkModulePlatform', 'jkModuleBackup'].forEach(function (id) {
+      var button = $(id);
+      if (!button) {
+        return;
+      }
+      var active = button.getAttribute('data-module') === currentModule;
+      if (active) {
+        button.classList.add('is-active');
+      } else {
+        button.classList.remove('is-active');
+      }
+      button.setAttribute('aria-selected', active ? 'true' : 'false');
+    });
+    // 二级子导航高亮与当前黑名单 Tab 同步
+    Array.prototype.forEach.call(document.querySelectorAll ? document.querySelectorAll('.jk-subnav-btn') : [], function (btn) {
+      var active = btn.getAttribute('data-subtab') === activeTab;
+      if (active) {
+        btn.classList.add('is-active');
+      } else {
+        btn.classList.remove('is-active');
+      }
+    });
+  }
+
+  /**
+   * 切换一级模块。切到 backup 时同步选中原 backup Tab（保持既有面板可见性语义），
+   * 切回 platform 时恢复进入前的黑名单子 Tab。
+   * @param {string} module platform / backup
+   */
+  function switchModule(module) {
+    var next = module === 'backup' ? 'backup' : 'platform';
+    if (next === currentModule) {
+      return;
+    }
+    renderModuleState(next);
+    if (next === 'backup') {
+      switchTab('backup');
+    } else if (activeTab === 'backup') {
+      // 从备份返回平台管理时，若当前停在 backup Tab，回落到公司黑名单。
+      switchTab('company');
+    }
   }
 
   /**
@@ -172,6 +229,11 @@
   var pendingClear = new WeakMap();
   /** 当前管理平台：所有列表 / 设置 / 导入导出都限定在该平台桶内。 */
   var currentPlatform = (storageApi && storageApi.DEFAULT_PLATFORM) || 'boss';
+  /**
+   * 一级模块：platform（平台管理，其下三个黑名单为子级）/ backup（备份与恢复，与平台管理平级）。
+   * 仅影响导航层级与 body[data-module] 样式；不改变 activeTab 与各面板的既有语义。
+   */
+  var currentModule = 'platform';
 
   if (!storageApi || !blacklistApi) {
     document.addEventListener('DOMContentLoaded', function () {
@@ -776,6 +838,28 @@
    * 绑定全部事件监听。
    */
   function bindEvents() {
+    // 一级模块导航：平台管理 / 备份与恢复（平级）。
+    ['jkModulePlatform', 'jkModuleBackup'].forEach(function (id) {
+      var button = $(id);
+      if (button) {
+        button.addEventListener('click', function () {
+          switchModule(button.getAttribute('data-module'));
+        });
+      }
+    });
+    // 二级子导航：平台模块下的三个黑名单管理项，行为等同点击对应 Tab。
+    if (document.querySelectorAll) {
+      Array.prototype.forEach.call(document.querySelectorAll('.jk-subnav-btn'), function (btn) {
+        btn.addEventListener('click', function () {
+          var tab = btn.getAttribute('data-subtab');
+          if (TAB_KEYS.indexOf(tab) !== -1) {
+            switchTab(tab);
+            renderModuleState(currentModule);
+          }
+        });
+      });
+    }
+    renderModuleState(currentModule);
     // 平台分段切换：只换数据桶，内容 Tab 与筛选状态保持不变。
     ['jkPlatformBoss', 'jkPlatformZhaopin', 'jkPlatformLiepin'].forEach(function (id) {
       var button = $(id);
@@ -1010,8 +1094,20 @@
     if (urlTab && TAB_KEYS.indexOf(urlTab) !== -1) {
       activeTab = urlTab;
     }
+    // 一级模块：module 参数优先；兼容旧参数 tab=backup（等价于 module=backup）。
+    var urlModule = readQueryParam('module');
+    if (urlModule === 'backup' || (!urlModule && urlTab === 'backup')) {
+      currentModule = 'backup';
+      activeTab = 'backup';
+    } else if (urlModule === 'platform' || urlTab) {
+      currentModule = 'platform';
+      if (activeTab === 'backup') {
+        activeTab = 'company';
+      }
+    }
     var platformChanged = currentPlatform !== (storageApi && storageApi.DEFAULT_PLATFORM || 'boss');
     renderPlatformState(currentPlatform);
+    renderModuleState(currentModule);
     applyTabVisibility(activeTab);
     // 平台/标签与默认值一致时复用同步 refresh 的结果，避免重复读取。
     if (platformChanged || urlTab) {

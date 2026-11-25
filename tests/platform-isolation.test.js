@@ -152,8 +152,8 @@ test('Popup：平台徽标与跳转参数', () => {
   assert.ok(html.includes('id="platformBadge"'), 'Popup 应有平台徽标');
   assert.ok(js.includes('applyDetectedPlatform(response.platform, response.hostname)'),
     '应从统计响应读取平台与 hostname');
-  assert.ok(js.includes("'?platform=' + encodeURIComponent(currentPlatform)"),
-    '打开管理页应携带 platform 参数');
+  assert.ok(js.includes("'?module=platform&platform=' + encodeURIComponent(currentPlatform)"),
+    '打开管理页应携带 module=platform 与 platform 参数');
   assert.ok(js.includes('storageApi.getAllData(currentPlatform)'), 'Popup 按平台读数据');
 });
 
@@ -420,4 +420,43 @@ test('猎聘：管理页第三个平台标签与橙色主题', () => {
   assert.ok(js.includes("'jkPlatformBoss', 'jkPlatformZhaopin', 'jkPlatformLiepin'"), 'JS 应绑定猎聘按钮');
   assert.ok(css.includes('body[data-platform="liepin"]'), '管理页应有猎聘橙色主题');
   assert.ok(css.includes('--jk-primary: #ea580c'), '管理页猎聘主色应为橙色');
+});
+
+// ===== 管理页模块层级：平台管理(含3黑名单子项) / 备份与恢复(平级) =====
+
+test('管理页：一级模块导航与二级黑名单子项层级', () => {
+  const html = read('src/manage/manage.html');
+  const js = stripCommentsForIsolation(read('src/manage/manage.js'));
+  const css = read('src/manage/manage.css');
+
+  // 一级模块：平台管理 / 备份与恢复（平级）
+  assert.ok(html.includes('id="jkModulePlatform"') && html.includes('data-module="platform"'),
+    '应有一级模块「平台管理」');
+  assert.ok(html.includes('id="jkModuleBackup"') && html.includes('data-module="backup"'),
+    '应有一级模块「备份与恢复」');
+  assert.ok(html.indexOf('id="jkModulePlatform"') < html.indexOf('id="jkModuleBackup"'),
+    '平台管理应在备份与恢复之前');
+
+  // 二级：三个黑名单作为平台模块下子项
+  assert.ok(html.includes('id="jkPlatformSubnav"'), '应有平台模块下的子导航');
+  ['company', 'keyword', 'job'].forEach((tab) => {
+    assert.ok(html.includes('data-subtab="' + tab + '"'), `子导航应含 ${tab}`);
+  });
+  assert.ok(!html.includes('data-subtab="backup"'), '备份不是平台子项，不应出现在二级导航');
+
+  assert.ok(js.includes('function switchModule('), 'JS 应支持一级模块切换');
+  assert.ok(js.includes("body.setAttribute('data-module', currentModule)"), '应同步 body[data-module]');
+  assert.ok(css.includes('body[data-module="backup"] .jk-subnav'), '备份模块下应隐藏平台子导航');
+});
+
+test('路由：module 参数优先，兼容旧 tab=backup', () => {
+  const js = stripCommentsForIsolation(read('src/manage/manage.js'));
+  assert.ok(js.includes("readQueryParam('module')"), '应读取 module 参数');
+  assert.ok(js.includes("urlModule === 'backup' || (!urlModule && urlTab === 'backup')"),
+    'module=backup 或旧 tab=backup 都应进入备份模块');
+  assert.ok(js.includes("currentModule = 'platform';"), 'module=platform 应回到平台模块');
+
+  const popupJs = read('src/popup/popup.js');
+  assert.ok(popupJs.includes('?module=platform&platform='),
+    'Popup 打开管理页应显式声明平台管理模块');
 });
