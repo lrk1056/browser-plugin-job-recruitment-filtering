@@ -618,25 +618,6 @@
   }
 
   /**
-   * 触发浏览器下载 JSON 文件。
-   * @param {object} data 导出对象
-   * @param {string} filename 文件名
-   */
-  function downloadJson(data, filename) {
-    var blob = new Blob([JSON.stringify(data, null, 2) + '\n'], { type: 'application/json;charset=utf-8' });
-    var url = URL.createObjectURL(blob);
-    var link = document.createElement('a');
-    link.href = url;
-    link.download = filename;
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    window.setTimeout(function () {
-      URL.revokeObjectURL(url);
-    }, 1000);
-  }
-
-  /**
    * 二次确认式清空按钮：第一次点击变成「确认清空？」，3 秒内第二次点击才执行。
    * @param {HTMLButtonElement} button 按钮
    * @param {function(): Promise<void>} action 清空动作
@@ -668,64 +649,6 @@
         showStatus(successMessage, 'success');
       } catch (err) {
         showStatus('清空失败：' + (err && err.message ? err.message : '未知错误'), 'error');
-      }
-    });
-  }
-
-  /**
-   * 处理文件导入。
-   * @param {File} file 选择的文件
-   * @param {string} kind companies / jobs
-   */
-  async function handleImportFile(file, kind) {
-    try {
-      var text = await file.text();
-      var raw = JSON.parse(text);
-      var payload = {};
-      var result;
-
-      if (kind === 'companies') {
-        var companyCheck = blacklistApi.validateCompanyBackup(raw);
-        if (!companyCheck.ok) {
-          throw new Error(companyCheck.error);
-        }
-        payload.companies = companyCheck.data.companies;
-      } else if (kind === 'jobs') {
-        var jobCheck = blacklistApi.validateJobBackup(raw);
-        if (!jobCheck.ok) {
-          throw new Error(jobCheck.error);
-        }
-        payload.jobs = jobCheck.data.jobs;
-      } else {
-        throw new Error('未知的导入类型');
-      }
-
-      result = await storageApi.importBackup(payload, currentPlatform);
-      await refresh();
-      notifyContent();
-      showStatus('导入成功：新增 ' + result.companiesAdded + ' 家公司、' + result.jobsAdded + ' 个岗位', 'success');
-    } catch (err) {
-      showStatus('导入失败：' + (err && err.message ? err.message : 'JSON 格式不正确'), 'error');
-    }
-  }
-
-  /**
-   * 绑定导入按钮与文件输入框。
-   * @param {string} buttonId 按钮 id
-   * @param {string} inputId 文件框 id
-   * @param {string} kind 导入类型
-   */
-  function bindImport(buttonId, inputId, kind) {
-    var button = $(buttonId);
-    var input = $(inputId);
-    button.addEventListener('click', function () {
-      input.value = '';
-      input.click();
-    });
-    input.addEventListener('change', function () {
-      var file = input.files && input.files[0];
-      if (file) {
-        handleImportFile(file, kind);
       }
     });
   }
@@ -792,17 +715,6 @@
     }, '职位黑名单已清空');
     $('refreshStatsBtn').addEventListener('click', loadStats);
 
-    $('exportCompanies').addEventListener('click', function () {
-      downloadJson(storageApi.buildCompanyBackup(currentData), 'companies.json');
-      showStatus('已导出 ' + currentPlatform + ' 平台 companies.json', 'success');
-    });
-    $('exportJobs').addEventListener('click', function () {
-      downloadJson(storageApi.buildJobBackup(currentData), 'jobs.json');
-      showStatus('已导出 ' + currentPlatform + ' 平台 jobs.json', 'success');
-    });
-
-    bindImport('importCompaniesBtn', 'importCompaniesFile', 'companies');
-    bindImport('importJobsBtn', 'importJobsFile', 'jobs');
   }
 
   /**

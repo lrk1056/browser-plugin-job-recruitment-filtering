@@ -118,11 +118,16 @@ test('设置（阈值与开关）按平台隔离且互不覆盖', async () => {
   assert.equal((await storage.getSettings('zhaopin')).minSalaryK, 12);
 });
 
-test('导入按目标平台写入，另一平台不变', async () => {
+test('v2 一键恢复按目标平台写入，另一平台不变', async () => {
   reset();
   await storage.addCompany('原有公司', 'manual', 'boss');
-  const result = await storage.importBackup({ companies: [{ name: '新导入公司' }] }, 'zhaopin');
-  assert.equal(result.companiesAdded, 1);
+  var full = storage.buildFullBackup({
+    boss: await storage.getAllData('boss'),
+    zhaopin: { companies: [{ name: '新导入公司' }], jobs: [], keywords: [] },
+    liepin: { companies: [], jobs: [], keywords: [] }
+  });
+  const result = await storage.importFullBackup(full, ['zhaopin']);
+  assert.equal(result.overall.added, 1);
   assert.deepEqual((await storage.getCompanyBlacklist('boss')).map((x) => x.name), ['原有公司']);
   assert.deepEqual((await storage.getCompanyBlacklist('zhaopin')).map((x) => x.name), ['新导入公司']);
 });
@@ -229,6 +234,7 @@ test('Popup：URL 只需包含一级主域名即可判定平台', () => {
     '应通过统计消息搭载当前页 hostname 判平台');
   assert.ok(!js.includes('readBeacon'), '不应再从共享 storage 信标读取（会残留旧平台）');
   assert.ok(!/tab\.url/.test(js), 'Popup 不得读取 tab.url（保持仅 storage 权限）');
+  assert.ok(!js.includes('buildCompanyBackup'), 'Popup 不应再引用 v1 备份 API');
 });
 
 test('Popup：无平台时显示中性默认页', () => {
@@ -506,19 +512,6 @@ test('平台管理页只有一套黑名单导航，无重复子项按钮', () =>
   assert.ok(!/公司 \d+ · 岗位 \d+</.test(html), '左侧平台不应写死条数');
 });
 
-test('备份模块：备份面板真实可见，不被布局隐藏规则误藏', () => {
-  const css = read('src/manage/manage.css');
-  const html = read('src/manage/manage.html');
-  // 备份面板位于 .jk-platform-content 内，不能整体隐藏该容器
-  assert.ok(!/body\[data-module="backup"\] \.jk-platform-content \{ display: none/.test(css),
-    '不能整体隐藏 jk-platform-content，否则其中的备份面板会空白');
-  assert.ok(css.includes('body[data-module="backup"] .jk-platform-list { display: none; }'),
-    '只隐藏左侧平台列表');
-  assert.ok(css.includes('body[data-module="backup"] .jk-platform-content > .jk-section-head { display: none; }'),
-    '只隐藏平台内容标题');
-  assert.ok(html.includes('id="jkPanelBackup"') && html.includes('id="jkExportCompanies"'),
-    '备份面板与导出按钮应存在');
-});
 
 // ===== v2 集中备份：维度矩阵 / 一键总备份 =====
 

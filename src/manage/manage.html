@@ -296,31 +296,7 @@
             <div class="jk-backup-result" id="jkFullResult" hidden></div>
           </section>
 
-          <!-- 兼容旧格式 -->
-          <details class="jk-legacy-backup">
-            <summary>旧版 v1 格式兼容（companies.json / jobs.json）</summary>
-            <p class="jk-subtitle">旧文件无平台/维度标识，仅按当前平台导入到对应类型；不会覆盖本地已有数据。</p>
-            <div class="jk-backup-grid">
-              <div class="jk-backup-item">
-                <span class="jk-backup-name">公司黑名单</span>
-                <div class="jk-backup-actions">
-                  <button type="button" id="jkExportCompanies" class="jk-btn jk-btn-ghost">导出</button>
-                  <button type="button" id="jkImportCompanies" class="jk-btn jk-btn-ghost">导入</button>
-                  <input type="file" id="jkImportCompaniesFile" accept=".json,application/json" hidden>
-                </div>
-              </div>
-              <div class="jk-backup-item">
-                <span class="jk-backup-name">职位黑名单</span>
-                <div class="jk-backup-actions">
-                  <button type="button" id="jkExportJobs" class="jk-btn jk-btn-ghost">导出</button>
-                  <button type="button" id="jkImportJobs" class="jk-btn jk-btn-ghost">导入</button>
-                  <input type="file" id="jkImportJobsFile" accept=".json,application/json" hidden>
-                </div>
-              </div>
-            </div>
-          </details>
-
-          <p id="jkBackupNotice" class="jk-backup-notice">温馨提示：卸载插件前，请先手动导出「公司黑名单」和「职位黑名单」备份。卸载后本机数据会被浏览器一并清除，且无法在卸载过程中导出，重装后可用上方「导入」恢复。</p>
+          <p id="jkBackupNotice" class="jk-backup-notice">温馨提示：卸载插件前，请先使用上方「一键备份全部」导出总备份。卸载后本机数据会被浏览器一并清除，且无法在卸载过程中导出，重装后可用「一键恢复」还原。</p>
         </div>
       </section>
     </div>

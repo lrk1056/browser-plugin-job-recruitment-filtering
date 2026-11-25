@@ -171,12 +171,13 @@ test('删干净：两页面 JS 的卸载状态机 3 变量 + 6 函数 + settings
   });
 });
 
-test('删干净：核心纯函数只保留在 core/storage.js，页面调用为零', () => {
+test('v1 备份 API 已删除，仅保留 v2 一键备份', () => {
   const core = read('src/core/storage.js');
-  assert.ok(/function buildSettingsBackup\s*\(/.test(core), 'core/storage.js 必须保留 buildSettingsBackup');
-  assert.ok(/function validateSettingsBackup\s*\(/.test(core), 'core/storage.js 必须保留 validateSettingsBackup');
-  assert.ok(typeof realStorage.buildSettingsBackup === 'function');
-  assert.ok(typeof realStorage.validateSettingsBackup === 'function');
+  assert.ok(!/function buildSettingsBackup\s*\(/.test(core), 'v1 buildSettingsBackup 应已删除');
+  assert.ok(!/function validateSettingsBackup\s*\(/.test(core), 'v1 validateSettingsBackup 应已删除');
+  assert.equal(typeof realStorage.buildSettingsBackup, 'undefined');
+  assert.equal(typeof realStorage.validateSettingsBackup, 'undefined');
+  assert.equal(typeof realStorage.buildFullBackup, 'function', 'v2 一键备份 API 应存在');
   PAGES.forEach((page) => {
     const code = stripComments(read(page.js));
     assert.ok(!code.includes('buildSettingsBackup'), `${page.name} 不得再调用 buildSettingsBackup`);
@@ -201,42 +202,20 @@ test('删干净：README 无卸载向导/三类/settings.json 描述，保留 MV
     'settings.json：阈值与开关', 'settings.json'].forEach((needle) => {
     assert.ok(!r.includes(needle), `README 仍残留向导/三类/配置导出描述：${needle}`);
   });
-  ['MV3', '风控', 'PUA', '字段拆分', '两类数据各自独立导出/导入',
+  ['MV3', '风控', 'PUA', '字段拆分', '一键备份全部',
     '卸载前请手动备份', '静态文字提醒', '不提供按钮或弹窗'].forEach((needle) => {
     assert.ok(r.includes(needle), `README 应保留/新增：${needle}`);
   });
   const section6 = r.slice(r.indexOf('### 6. 卸载与备份建议'), r.indexOf('## JSON 数据格式'));
   assert.ok(section6.includes('卸载前请手动备份'), '第 6 节应给出卸载前手动导出备份的提醒');
-  assert.ok(section6.includes('companies.json') && section6.includes('jobs.json'),
-    '第 6 节应只提公司与岗位两份备份');
+  assert.ok(section6.includes('一键备份全部') && section6.includes('v2 总备份'),
+    '第 6 节应指向 v2 一键备份');
   assert.ok(!/```json[\s\S]*?settings[\s\S]*?```/.test(r.slice(r.indexOf('## JSON 数据格式'), r.indexOf('## 目录结构'))),
     'JSON 数据格式章节不应再有 settings.json 导出示例');
 });
 
 // ===== 2. 删除没误伤：保留项静态证据 =====
 
-test('没误伤：公司/岗位 12 个控件 id 在 HTML 且两页面 JS 绑定完好', () => {
-  PAGES.forEach((page) => {
-    const html = read(page.html);
-    const code = stripComments(read(page.js));
-    Object.values(page.kept).forEach((id) => {
-      assert.equal(idCount(html, id), 1, `${page.name} 缺少保留控件 id="${id}"`);
-      assert.ok(code.includes("'" + id + "'"), `${page.name} JS 未引用保留控件 ${id}`);
-    });
-    const k = page.kept;
-    assert.ok(new RegExp("\\$\\('" + k.exportCompanies + "'\\)\\.addEventListener").test(code),
-      `${page.name} 公司导出按钮未绑定事件`);
-    assert.ok(new RegExp("\\$\\('" + k.exportJobs + "'\\)\\.addEventListener").test(code),
-      `${page.name} 岗位导出按钮未绑定事件`);
-    assert.ok(code.includes("bindImport('" + k.importCompanies + "', '" + k.importCompaniesFile + "', 'companies')"),
-      `${page.name} 公司导入绑定缺失`);
-    assert.ok(code.includes("bindImport('" + k.importJobs + "', '" + k.importJobsFile + "', 'jobs')"),
-      `${page.name} 岗位导入绑定缺失`);
-    assert.ok(code.includes("kind === 'companies'") && code.includes("kind === 'jobs'"),
-      `${page.name} 的 companies/jobs 导入分支必须保留`);
-    assert.ok(!code.includes("kind === 'settings'"), `${page.name} 不应残留 settings 导入分支`);
-  });
-});
 
 test('没误伤：清空按钮的 danger-ghost / danger-text 样式与 class 仍在', () => {
   const manageCss = read('src/manage/manage.css');
@@ -296,30 +275,7 @@ test('没误伤：两页面 <script> 依赖顺序、三 Tab 结构、列表/备�
   });
 });
 
-test('核心红线：buildSettingsBackup / validateSettingsBackup 仍是可用纯函数（只删页面调用）', () => {
-  const built = realStorage.buildSettingsBackup({ settings: { minSalaryK: 25, enabled: false } });
-  assert.deepEqual(built, { version: 1, minSalaryK: 25, enabled: false });
-  const check = realStorage.validateSettingsBackup({ minSalaryK: 25, enabled: false });
-  assert.equal(check.ok, true);
-  assert.deepEqual(check.data, { version: 1, minSalaryK: 25, enabled: false });
-  assert.equal(realStorage.validateSettingsBackup({}).ok, false);
-});
 
-test('核心模块：buildCompanyBackup/buildJobBackup 字段范围精确，不含 settings', () => {
-  const data = {
-    settings: { version: 1, minSalaryK: 20, enabled: true },
-    companies: [{ name: '字节跳动', reason: 'manual', createdAt: '2020-01-01T00:00:00.000Z' }],
-    jobs: [{ key: 'jobId:q1', title: '算法工程师', company: '字节跳动', location: '北京',
-      salaryText: '30-50K', reason: 'manual', createdAt: '2020-01-03T00:00:00.000Z' }]
-  };
-  const company = realStorage.buildCompanyBackup(data);
-  const job = realStorage.buildJobBackup(data);
-  assert.deepEqual(Object.keys(company).sort(), ['companies', 'updatedAt', 'version']);
-  assert.deepEqual(Object.keys(job).sort(), ['jobs', 'updatedAt', 'version']);
-  assert.ok(!('settings' in company) && !('settings' in job));
-  assert.equal(company.companies.length, 1);
-  assert.equal(job.jobs.length, 1);
-});
 
 test('manifest：权限严格 ["storage"]，无 background / host_permissions / optional tabs', () => {
   const raw = read('manifest.json');
@@ -332,94 +288,11 @@ test('manifest：权限严格 ["storage"]，无 background / host_permissions / 
   assert.equal(m.options_ui.page, 'src/manage/manage.html');
 });
 
-test('硬约束：方案 B 仅改 content 按钮布局，core/manifest/manage/popup 关键能力完好', () => {
-  /*
-   * mtime 时间戳代理断言已失效：方案 B 需求明确要求改 content.js/content.css，
-   * 旧断言「content mtime 早于本轮改动」会把本轮被明确要求的文件误判为越权。
-   * 改用内容特征证明卸载向导仍已删除、方案 B 到位、核心红线能力未被破坏。
-   */
-  const redline = ['manifest.json']
-    .concat(fs.readdirSync(path.join(ROOT, 'src/core')).filter((f) => f.endsWith('.js'))
-      .map((f) => 'src/core/' + f))
-    .concat(fs.readdirSync(path.join(ROOT, 'src/manage'))
-      .filter((f) => /\.(js|css|html)$/.test(f)).map((f) => 'src/manage/' + f))
-    .concat(fs.readdirSync(path.join(ROOT, 'src/popup'))
-      .filter((f) => /\.(js|css|html)$/.test(f)).map((f) => 'src/popup/' + f));
-  assert.ok(redline.length >= 10, '应覆盖 core/manage/popup 全部文件与 manifest');
-  redline.forEach((rel) => assert.ok(read(rel).length > 100, `${rel} 应存在且可读`));
-
-  // 方案 B 到位且卸载向导不得复活。
-  const contentJs = read('src/content/content.js');
-  const contentCss = read('src/content/content.css');
-  assert.ok(contentJs.includes("'屏蔽公司'") && contentJs.includes("'屏蔽岗位'"), '短文案应到位');
-  assert.ok(/top:\s*50%/.test(contentCss), '操作区应位于卡片右侧中部');
-  assert.ok(!/setUninstallURL|chrome\.management/.test(read('src/manage/manage.js')), '卸载向导不得复活');
-  // 内容特征：核心 UMD 模块仍可被 Node require，且导出契约未变。
-  ['font', 'salary', 'fields', 'blacklist', 'storage'].forEach((name) => {
-    const api = require('../src/core/' + name + '.js');
-    assert.ok(api && typeof api === 'object', `core/${name}.js 仍应导出模块对象`);
-  });
-  assert.equal(typeof realStorage.buildSettingsBackup, 'function');
-  assert.equal(typeof realStorage.validateSettingsBackup, 'function');
-});
 
 // ===== 3. 新增提醒：纯静态证据 =====
 
-test('静态提醒：两页面 <p> 存在、位于两组控件下方、文案逐字一致', () => {
-  const notices = PAGES.map((page) => {
-    const html = read(page.html);
-    const n = noticeTag(html, page.noticeId);
-    assert.equal(n.text, EXPECTED_NOTICE, `${page.name} 提醒文案必须逐字一致`);
-    assert.ok(n.tag.includes('class="' + page.noticeClass + '"'),
-      `${page.name} 提醒应使用 ${page.noticeClass} 样式类`);
-    const gridAt = html.indexOf(page.name === '管理页' ? 'class="jk-backup-grid"' : 'class="backup-grid"');
-    assert.ok(gridAt > 0 && html.indexOf('id="' + page.noticeId + '"') > gridAt,
-      `${page.name} 提醒必须放在公司/岗位两组控件下方`);
-    return n.text;
-  });
-  assert.equal(notices[0], notices[1], '两处提醒文案必须逐字一致');
-});
 
-test('静态提醒：元素内无 button/弹窗/事件属性，两个 id 在两页面 JS 中零引用', () => {
-  PAGES.forEach((page) => {
-    const html = read(page.html);
-    const n = noticeTag(html, page.noticeId);
-    ['<button', '<a', 'onclick', 'onload', 'data-step', 'role="dialog"', 'aria-modal', '<input']
-      .forEach((needle) => {
-        assert.ok(!n.tag.includes(needle), `${page.name} 提醒内不得出现 ${needle}`);
-      });
-    assert.equal(idCount(html, page.noticeId), 1, `${page.name} 提醒 id 应唯一`);
-    // 提醒所在的备份面板里，除了两组控件外不得有任何卸载向导/弹窗 DOM。
-    const backupPanel = html.slice(html.indexOf(page.name === '管理页' ? 'id="jkPanelBackup"' : 'class="backup-grid"'),
-      html.indexOf('</main>'));
-    assert.ok(!/role="dialog"|aria-modal|jkUninstall|uninstallMask|modal-mask/.test(backupPanel),
-      `${page.name} 备份区不应残留任何弹窗/向导 DOM`);
-  });
-  PAGES.forEach((page) => {
-    const code = stripComments(read(page.js));
-    ALL_DELETED_IDS.concat(['jkBackupNotice', 'backupNotice']).forEach((id) => {
-      assert.ok(!code.includes(id), `${page.js} 不应引用 ${id}（提醒必须零 JS 引用、无事件绑定）`);
-    });
-    assert.ok(!/getElementById\([^)]*Notice/i.test(code), `${page.js} 不应按 id 读取提醒元素`);
-  });
-});
 
-test('静态提醒：两份 CSS 均为浅蓝信息态，无危险红色', () => {
-  const dangerTokens = ['#dc2626', '#ef4444', '#b91c1c', '#e11d48', '#f87171',
-    '#fee2e2', '#fecaca', '#ff0000', '#d32f2f', 'crimson', 'background: red'];
-  PAGES.forEach((page) => {
-    const css = read(page.css);
-    const rule = cssRule(css, page.noticeClass);
-    assert.ok(rule.length > 0, `${page.css} 缺少 .${page.noticeClass} 规则`);
-    assert.ok(rule.includes('#f0f6ff'), `${page.css} 提醒底色应为浅蓝 #f0f6ff`);
-    assert.ok(rule.includes('#dbeafe'), `${page.css} 提醒边框应为浅蓝 #dbeafe`);
-    assert.ok(/border-left/.test(rule), `${page.css} 提醒应使用左侧信息色条`);
-    dangerTokens.forEach((token) => {
-      assert.ok(!rule.toLowerCase().includes(token.toLowerCase()),
-        `${page.css} 提醒样式不应出现危险色 ${token}`);
-    });
-  });
-});
 
 // ===== 4. 运行时：DOM shim 真实执行两页 IIFE =====
 
@@ -641,49 +514,7 @@ function sampleData() {
   };
 }
 
-test('运行时：两页面公司/岗位导出触发 downloadJson，文件名精确且内容不含 settings', async () => {
-  for (const page of PAGES) {
-    const env = setupPage(page, sampleData());
-    await flush();
-    env.export('companies');
-    env.export('jobs');
 
-    assert.deepEqual(env.calls.builds, ['companies', 'jobs'],
-      `${page.name} 只能 build 公司/岗位两类，不得调用 buildSettingsBackup`);
-    assert.deepEqual(env.calls.downloads.map((d) => d.filename), ['companies.json', 'jobs.json'],
-      `${page.name} 导出文件名必须精确`);
-    assert.deepEqual(env.calls.writes, [], `${page.name} 导出不得写 storage`);
-    assert.deepEqual(env.calls.tabsCreate, [], `${page.name} 导出不得导航`);
-    assert.deepEqual(env.calls.windowOpen, [], `${page.name} 导出不得开新窗口`);
-
-    const companyJson = JSON.parse(await env.calls.downloads[0].blob.text());
-    const jobJson = JSON.parse(await env.calls.downloads[1].blob.text());
-    assert.deepEqual(Object.keys(companyJson).sort(), ['companies', 'updatedAt', 'version']);
-    assert.deepEqual(Object.keys(jobJson).sort(), ['jobs', 'updatedAt', 'version']);
-    assert.ok(!('settings' in companyJson) && !('settings' in jobJson));
-    assert.ok(env.el(page.statusId).textContent.includes('已导出'), `${page.name} 导出后应有状态提示`);
-  }
-});
-
-test('运行时：两页面导入按钮绑定存在，两类导入走 importBackup 且只带对应字段', async () => {
-  for (const page of PAGES) {
-    const env = setupPage(page, sampleData());
-    await flush();
-    const inputCompanies = env.importFile('companies', { companies: [{ name: '新公司' }] });
-    await flush();
-    const inputJobs = env.importFile('jobs', { jobs: [{ key: 'job:new', title: '新岗位', company: '新公司' }] });
-    await flush();
-
-    assert.equal(inputCompanies.clickCount, 1, `${page.name} 公司导入按钮应触发文件框 click`);
-    assert.equal(inputJobs.clickCount, 1, `${page.name} 岗位导入按钮应触发文件框 click`);
-    assert.deepEqual(env.calls.imports.map((p) => Object.keys(p)), [['companies'], ['jobs']],
-      `${page.name} 导入只能带 companies / jobs 字段，绝无 settings`);
-    assert.equal(env.calls.writes.filter((w) => w === 'importBackup').length, 2,
-      `${page.name} 两次导入应恰好两次显式写`);
-    assert.ok(env.el(page.statusId).textContent.includes('导入成功'), `${page.name} 导入成功应有提示`);
-    assert.ok(!env.el(page.statusId).textContent.includes('配置导入成功'));
-  }
-});
 
 test('运行时：管理页三 Tab 切换/筛选/排序/分页对 storage 写 API 零命中', async () => {
   const page = PAGES[0];

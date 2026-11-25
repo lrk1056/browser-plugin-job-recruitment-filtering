@@ -493,47 +493,6 @@ test('运行时：岗位删除/清空仍工作；Popup 公司黑名单改为纯�
   assert.ok(env.el('companyList').innerHTML.includes('字节跳动'), '公司数据本身仍应正常展示');
 });
 
-test('运行时：两类导出/导入、showStatus、loadStats、openManagePage 全证据', async () => {
-  const env = setupPopup(sampleData());
-  await flush();
-
-  // loadStats 在初始化时经 tabs 通道请求扫描统计（不是 runtime.sendMessage）。
-  assert.ok(env.calls.tabMessages.some((m) => m.tabId === 2024 && m.msg.type === 'BOSS_FILTER_STATS'),
-    '初始化应通过 tabs.sendMessage 向当前活动 tab 发送 BOSS_FILTER_STATS');
-  assert.ok(!env.calls.messages.some((m) => m.type === 'BOSS_FILTER_STATS'),
-    '统计请求不得再走 runtime.sendMessage');
-
-  // 导出
-  env.export('companies');
-  env.export('jobs');
-  assert.deepEqual(env.calls.downloads.map((d) => d.filename), ['companies.json', 'jobs.json']);
-  const companyJson = JSON.parse(await env.calls.downloads[0].blob.text());
-  const jobJson = JSON.parse(await env.calls.downloads[1].blob.text());
-  assert.ok(!('settings' in companyJson) && !('settings' in jobJson), '导出对象不得含 settings');
-  assert.ok(env.el('statusBar').textContent.includes('已导出'), 'showStatus 应以文本回显状态');
-
-  // 导入
-  const inputCompanies = env.importFile('companies', { companies: [{ name: '新公司' }] });
-  await flush();
-  const inputJobs = env.importFile('jobs', { jobs: [{ key: 'job:new', title: '新岗位', company: '新公司' }] });
-  await flush();
-  assert.equal(inputCompanies.clickCount, 1, '公司导入应触发文件框 click');
-  assert.equal(inputJobs.clickCount, 1, '岗位导入应触发文件框 click');
-  assert.deepEqual(env.calls.imports.map((p) => Object.keys(p)), [['companies'], ['jobs']],
-    '两类导入必须分别走 importBackup 且只带对应字段');
-
-  // openManagePage 仍用 chrome.tabs.create 指向 manage.html。
-  env.click('openManageBtn');
-  assert.equal(env.calls.tabsCreate.length, 1, '应通过 chrome.tabs.create 打开管理页');
-  assert.ok(env.calls.tabsCreate[0].url.includes('manage.html'), '目标必须是 manage.html');
-  assert.deepEqual(env.calls.windowOpen, [], '有 tabs.create 时不应退化为 window.open');
-
-  // showStatus 用 textContent（静态证据）。
-  const js = stripComments(read(POPUP_JS));
-  const showStatusBody = extractFunction(js, 'showStatus');
-  assert.ok(showStatusBody.includes('textContent') && !showStatusBody.includes('innerHTML'),
-    'showStatus 必须用 textContent，防止状态文案注入');
-});
 
 // ===== 5. 零越界（最高优先级）=====
 

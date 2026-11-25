@@ -118,21 +118,6 @@
   }
 
   /**
-   * 校验 settings.json 导入内容。
-   * @param {*} raw 解析后的 JSON
-   * @returns {{ok: boolean, error?: string, data?: object}} 校验结果
-   */
-  function validateSettingsBackup(raw) {
-    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
-      return { ok: false, error: '文件格式错误：根节点必须是 JSON 对象' };
-    }
-    if (typeof raw.minSalaryK === 'undefined' && typeof raw.enabled === 'undefined') {
-      return { ok: false, error: '配置中未找到 minSalaryK 或 enabled 字段' };
-    }
-    return { ok: true, data: sanitizeSettings(raw) };
-  }
-
-  /**
    * 规范化单平台设置：只取 minSalaryK / enabled，忽略其它字段。
    * @param {*} raw 原始设置
    * @returns {{minSalaryK: number, enabled: boolean}} 合法设置
@@ -603,82 +588,6 @@
     });
   }
 
-  /**
-   * 导入备份（合并去重），可同时包含配置/公司/职位。
-   * keywords 不在导入范围内：即使 backup 含 keywords 字段也一律忽略。
-   * @param {{settings?: object, companies?: Array, jobs?: Array}} backup 备份数据
-   * @param {string} [platform] 目标平台，默认 boss
-   * @returns {Promise<{companiesAdded: number, jobsAdded: number, total: object}>} 导入统计
-   */
-  async function importBackup(backup, platform) {
-    var incoming = backup && typeof backup === 'object' ? backup : {};
-    var key = normalizePlatform(platform || (incoming.platform) || DEFAULT_PLATFORM);
-    return mutatePlatform(key, function (data) {
-      var beforeCompanies = data.companies.length;
-      var beforeJobs = data.jobs.length;
-
-      if (Array.isArray(incoming.companies)) {
-        data.companies = blacklistApi.mergeCompanies(data.companies, incoming.companies);
-      }
-      if (Array.isArray(incoming.jobs)) {
-        data.jobs = blacklistApi.mergeJobs(data.jobs, incoming.jobs);
-      }
-      if (incoming.settings && typeof incoming.settings === 'object') {
-        data.settings = sanitizeSettings(Object.assign({}, data.settings, incoming.settings));
-      }
-
-      return {
-        companiesAdded: data.companies.length - beforeCompanies,
-        jobsAdded: data.jobs.length - beforeJobs,
-        total: { companies: data.companies.length, jobs: data.jobs.length }
-      };
-    });
-  }
-
-  /**
-   * 构造 companies.json 导出内容。
-   * @param {object} data 全部数据（扁平投影）
-   * 导出结构保持 v1 不变（不额外写入 platform 字段），平台上下文由文件名承载，
-   * 兼容既有备份校验测试；导入时按当前平台写入。
-   * @returns {{version: number, updatedAt: string, companies: Array}} 备份对象
-   */
-  function buildCompanyBackup(data) {
-    return {
-      version: 1,
-      updatedAt: blacklistApi.nowIso(),
-      companies: blacklistApi.sanitizeCompanyList(data && data.companies)
-    };
-  }
-
-  /**
-   * 构造 jobs.json 导出内容。
-   * @param {object} data 全部数据（扁平投影）
-   * 导出结构保持 v1 不变（不额外写入 platform 字段），平台上下文由文件名承载。
-   * @returns {{version: number, updatedAt: string, jobs: Array}} 备份对象
-   */
-  function buildJobBackup(data) {
-    return {
-      version: 1,
-      updatedAt: blacklistApi.nowIso(),
-      jobs: blacklistApi.sanitizeJobList(data && data.jobs)
-    };
-  }
-
-  /**
-   * 构造 settings.json 导出内容。
-   * @param {object} data 全部数据（扁平投影）
-   * @returns {{version: number, minSalaryK: number, enabled: boolean}} 备份对象
-   */
-  function buildSettingsBackup(data) {
-    var settings = sanitizeSettings(data && data.settings);
-    return {
-      version: 1,
-      minSalaryK: settings.minSalaryK,
-      enabled: settings.enabled
-    };
-  }
-
-
   /* ── v2 集中备份：维度矩阵格式 与 一键总备份格式 ────────────────────── */
 
   var MATRIX_FORMAT = 'job-filter-dimension';
@@ -957,7 +866,6 @@
     SUPPORTED_PLATFORMS: SUPPORTED,
     createDefaultData: createDefaultData,
     sanitizeSettings: sanitizeSettings,
-    validateSettingsBackup: validateSettingsBackup,
     normalizeData: function (raw) { return projectStore(normalizeStore(raw), DEFAULT_PLATFORM); },
     normalizeStore: normalizeStore,
     projectStore: projectStore,
@@ -979,10 +887,6 @@
     removeKeyword: removeKeyword,
     clearKeywords: clearKeywords,
     resetKeywords: resetKeywords,
-    importBackup: importBackup,
-    buildCompanyBackup: buildCompanyBackup,
-    buildJobBackup: buildJobBackup,
-    buildSettingsBackup: buildSettingsBackup,
     MATRIX_FORMAT: MATRIX_FORMAT,
     FULL_FORMAT: FULL_FORMAT,
     BACKUP_VERSION: BACKUP_VERSION,

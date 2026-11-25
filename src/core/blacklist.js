@@ -220,58 +220,6 @@
   }
 
   /**
-   * 校验 companies.json 导入内容。
-   * @param {*} raw 解析后的 JSON 对象
-   * @returns {{ok: boolean, error?: string, data?: {version: number, updatedAt: string, companies: Array}}}
-   */
-  function validateCompanyBackup(raw) {
-    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
-      return { ok: false, error: '文件格式错误：根节点必须是 JSON 对象' };
-    }
-    if (!Array.isArray(raw.companies)) {
-      return { ok: false, error: '文件格式错误：缺少 companies 数组' };
-    }
-    var companies = sanitizeCompanyList(raw.companies);
-    if (companies.length === 0 && raw.companies.length > 0) {
-      return { ok: false, error: '文件中没有有效的公司记录（name 不能为空）' };
-    }
-    return {
-      ok: true,
-      data: {
-        version: 1,
-        updatedAt: typeof raw.updatedAt === 'string' ? raw.updatedAt : nowIso(),
-        companies: companies
-      }
-    };
-  }
-
-  /**
-   * 校验 jobs.json 导入内容。
-   * @param {*} raw 解析后的 JSON 对象
-   * @returns {{ok: boolean, error?: string, data?: {version: number, updatedAt: string, jobs: Array}}}
-   */
-  function validateJobBackup(raw) {
-    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
-      return { ok: false, error: '文件格式错误：根节点必须是 JSON 对象' };
-    }
-    if (!Array.isArray(raw.jobs)) {
-      return { ok: false, error: '文件格式错误：缺少 jobs 数组' };
-    }
-    var jobs = sanitizeJobList(raw.jobs);
-    if (jobs.length === 0 && raw.jobs.length > 0) {
-      return { ok: false, error: '文件中没有有效的职位记录（需要 key 或 公司+职位 字段）' };
-    }
-    return {
-      ok: true,
-      data: {
-        version: 1,
-        updatedAt: typeof raw.updatedAt === 'string' ? raw.updatedAt : nowIso(),
-        jobs: jobs
-      }
-    };
-  }
-
-  /**
    * 规范化筛选词：去掉全部空白（含全角空格）、统一小写，用于包含匹配。
    * @param {*} value 原始输入
    * @returns {string} 规范化后的筛选词
@@ -416,8 +364,6 @@
     sanitizeJobList: sanitizeJobList,
     mergeCompanies: mergeCompanies,
     mergeJobs: mergeJobs,
-    validateCompanyBackup: validateCompanyBackup,
-    validateJobBackup: validateJobBackup,
     filterBlacklist: filterBlacklist,
     normalizeFilterTerm: normalizeFilterTerm,
     DEFAULT_TITLE_KEYWORDS: DEFAULT_TITLE_KEYWORDS,

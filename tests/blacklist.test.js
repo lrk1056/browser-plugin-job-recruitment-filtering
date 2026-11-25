@@ -123,32 +123,4 @@ test('mergeCompanies / mergeJobs：合并去重且保留先出现记录', () => 
   assert.deepEqual(j.map((x) => x.key), ['jobId:x', 'jobId:y']);
 });
 
-test('validateCompanyBackup：结构校验与清洗', () => {
-  assert.equal(bl.validateCompanyBackup(null).ok, false);
-  assert.equal(bl.validateCompanyBackup([]).ok, false, '根节点不能是数组');
-  assert.equal(bl.validateCompanyBackup({}).ok, false, '缺少 companies');
-  assert.equal(bl.validateCompanyBackup({ companies: [{ name: '' }] }).ok, false, '无有效记录');
-  assert.equal(bl.validateCompanyBackup({ companies: [] }).ok, true, '空数组是合法备份');
 
-  const ok = bl.validateCompanyBackup({
-    version: 1,
-    updatedAt: '2026-01-01T00:00:00.000Z',
-    companies: [{ name: '腾讯' }, { name: '腾讯' }]
-  });
-  assert.equal(ok.ok, true);
-  assert.equal(ok.data.companies.length, 1);
-  assert.equal(ok.data.version, 1);
-  assert.equal(ok.data.updatedAt, '2026-01-01T00:00:00.000Z');
-});
-
-test('validateJobBackup：结构校验与清洗', () => {
-  assert.equal(bl.validateJobBackup({}).ok, false, '缺少 jobs');
-  assert.equal(bl.validateJobBackup({ jobs: [{}] }).ok, false, '无有效职位记录');
-  assert.equal(bl.validateJobBackup({ jobs: [] }).ok, true);
-
-  const ok = bl.validateJobBackup({
-    jobs: [{ key: 'jobId:1' }, { key: 'jobId:1' }, { key: 'A|B|C' }]
-  });
-  assert.equal(ok.ok, true);
-  assert.equal(ok.data.jobs.length, 2);
-});

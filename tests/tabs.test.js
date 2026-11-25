@@ -141,37 +141,6 @@ test('三 Tab：每个面板各有独立滚动容器，CSS hidden 守卫有效',
 
 // ===== 2. 列表页与备份页分离 =====
 
-test('分离性：两类备份/恢复控件只出现在备份面板，列表面板与被删控件均为 0', () => {
-  const html = read('src/manage/manage.html');
-  const companyPanel = html.slice(html.indexOf(`id="${TAB_PANELS.company}"`), html.indexOf(`id="${TAB_PANELS.job}"`));
-  const jobPanel = html.slice(html.indexOf(`id="${TAB_PANELS.job}"`), html.indexOf(`id="${TAB_PANELS.backup}"`));
-  const backupPanel = html.slice(html.indexOf(`id="${TAB_PANELS.backup}"`), html.indexOf('</main>'));
-
-  BACKUP_IDS.forEach((id) => {
-    assert.equal((companyPanel.match(new RegExp(`id="${id}"`, 'g')) || []).length, 0,
-      `${id} 不得出现在公司面板`);
-    assert.equal((jobPanel.match(new RegExp(`id="${id}"`, 'g')) || []).length, 0,
-      `${id} 不得出现在岗位面板`);
-    assert.equal((backupPanel.match(new RegExp(`id="${id}"`, 'g')) || []).length, 1,
-      `${id} 必须在备份面板恰好出现一次`);
-  });
-
-  // 本轮删掉的配置组与卸载向导控件：整页出现次数必须为 0。
-  DELETED_BACKUP_IDS.forEach((id) => {
-    assert.equal((html.match(new RegExp(`id="${id}"`, 'g')) || []).length, 0,
-      `已删除的 ${id} 不得再出现在管理页`);
-  });
-  assert.equal((backupPanel.match(/id="jkBackupNotice"/g) || []).length, 1,
-    '备份面板应恰好有一条静态提醒');
-
-  // 反向核对：列表专属控件也不得跑到备份面板，确保是真正分离而非简单挪动。
-  ['jkFilterCompany', 'jkCompanySortField', 'jkCompanyPageSize', 'jkCompanyRows',
-    'jkJobFilterCompany', 'jkFilterTitle', 'jkJobSortField', 'jkJobPageSize', 'jkJobRows']
-    .forEach((id) => {
-      assert.equal((backupPanel.match(new RegExp(`id="${id}"`, 'g')) || []).length, 0,
-        `列表控件 ${id} 不得出现在备份面板`);
-    });
-});
 
 test('每 Tab 控件归位：公司筛选只在公司面板，岗位筛选/薪资排序只在岗位面板', () => {
   const html = read('src/manage/manage.html');
@@ -903,57 +872,7 @@ test('保留项：core.fields 缺失时降级为仅解码，不抛错', async ()
   assert.ok(html.includes('data-jk-remove-job="job:nofields"'));
 });
 
-test('保留项：两类导出仍生成 companies.json / jobs.json，且全页无 settings 导出', async () => {
-  const env = setupTabs(twoRowsData());
-  await flush();
 
-  env.el('jkExportCompanies').fire('click');
-  env.el('jkExportJobs').fire('click');
-
-  assert.deepEqual(env.calls.builds.map((b) => b.kind), ['companies', 'jobs'],
-    '只应调用 buildCompanyBackup / buildJobBackup，绝不 buildSettingsBackup');
-  assert.deepEqual(env.calls.downloads.map((d) => d.filename),
-    ['companies.json', 'jobs.json'], '导出文件名必须恰为两份');
-  assert.ok(!env.calls.builds.some((b) => b.kind === 'settings'), '不得出现第三类 settings 导出');
-
-  const html = read('src/manage/manage.html');
-  const js = stripComments(read('src/manage/manage.js'));
-  ['jkExportSettings', 'jkImportSettings', 'jkImportSettingsFile'].forEach((id) => {
-    assert.equal((html.match(new RegExp(`id="${id}"`, 'g')) || []).length, 0,
-      `配置组控件 ${id} 应已彻底删除`);
-  });
-  assert.ok(!js.includes('buildSettingsBackup'), '页面不得再调用 buildSettingsBackup');
-  assert.ok(!js.includes('settings.json'), '页面不得再生成 settings.json');
-});
-
-test('保留项：两类导入仍走合并去重接口，settings 导入分支已删除', async () => {
-  const env = setupTabs(twoRowsData());
-  await flush();
-
-  env.importFile('companies', { companies: [{ name: '新公司', reason: 'manual' }] });
-  await flush();
-  env.importFile('jobs', { jobs: [{ key: 'job:new', title: '新岗位', company: '新公司', salaryText: '20-30K' }] });
-  await flush();
-
-  assert.deepEqual(env.calls.imports.map((p) => Object.keys(p)),
-    [['companies'], ['jobs']], '两类导入应分别只带对应字段，绝无 settings');
-  assert.equal(env.calls.imports[0].companies[0].name, '新公司');
-  assert.equal(env.calls.imports[1].jobs[0].key, 'job:new');
-  assert.equal(env.calls.writes.filter((w) => w === 'importBackup').length, 2,
-    '导入是显式写操作，应恰好命中两次');
-  assert.ok(env.el('jkStatus').textContent.includes('导入成功'));
-  assert.ok(!env.el('jkStatus').textContent.includes('配置导入成功'), '配置导入文案应已删除');
-
-  const html = read('src/manage/manage.html');
-  const js = stripComments(read('src/manage/manage.js'));
-  ['jkImportSettings', 'jkImportSettingsFile'].forEach((id) => {
-    assert.equal((html.match(new RegExp(`id="${id}"`, 'g')) || []).length, 0,
-      `配置组控件 ${id} 应已彻底删除`);
-  });
-  assert.ok(!js.includes("kind === 'settings'"), 'handleImportFile 不得再有 settings 分支');
-  assert.ok(!js.includes('配置导入成功') && !js.includes('settings.json'),
-    '不得残留配置导入文案或文件名');
-});
 
 test('移除项：卸载向导全链路已删除——运行时无入口/弹窗/导航/ESC 状态机/自动导出', async () => {
   const env = setupTabs(twoRowsData());
@@ -1050,9 +969,10 @@ test('硬约束：方案 B 仅改 content 按钮布局，core/manifest/manage/po
 
   // 内容特征：核心纯函数与 manifest 权限契约未变（不只靠 mtime）。
   const storage = require('../src/core/storage.js');
-  assert.equal(typeof storage.buildSettingsBackup, 'function', '核心 buildSettingsBackup 必须保留');
-  assert.equal(typeof storage.validateSettingsBackup, 'function', '核心 validateSettingsBackup 必须保留');
-  assert.equal(typeof storage.buildCompanyBackup, 'function');
-  assert.equal(typeof storage.buildJobBackup, 'function');
+  assert.equal(typeof storage.buildSettingsBackup, 'undefined', 'v1 buildSettingsBackup 应已删除');
+  assert.equal(typeof storage.validateSettingsBackup, 'undefined', 'v1 validateSettingsBackup 应已删除');
+  assert.equal(typeof storage.buildCompanyBackup, 'undefined', 'v1 buildCompanyBackup 应已删除');
+  assert.equal(typeof storage.buildJobBackup, 'undefined', 'v1 buildJobBackup 应已删除');
+  assert.equal(typeof storage.buildFullBackup, 'function', 'v2 一键备份 API 应存在');
   assert.deepEqual(JSON.parse(read('manifest.json')).permissions, ['storage']);
 });

@@ -106,36 +106,6 @@
       </section>
     </div>
 
-    <!-- 导入导出 -->
-    <section class="panel">
-      <div class="panel-heading">
-        <div>
-          <h2>备份与恢复</h2>
-          <p class="panel-subtitle">JSON 导入为合并去重，不会覆盖已有数据</p>
-        </div>
-      </div>
-      <div class="backup-grid">
-        <div class="backup-item">
-          <span class="backup-name">公司黑名单</span>
-          <div class="backup-actions">
-            <button type="button" id="exportCompanies" class="btn btn-mini">导出</button>
-            <button type="button" id="importCompaniesBtn" class="btn btn-mini">导入</button>
-            <input type="file" id="importCompaniesFile" accept=".json,application/json" hidden>
-          </div>
-        </div>
-        <div class="backup-item">
-          <span class="backup-name">职位黑名单</span>
-          <div class="backup-actions">
-            <button type="button" id="exportJobs" class="btn btn-mini">导出</button>
-            <button type="button" id="importJobsBtn" class="btn btn-mini">导入</button>
-            <input type="file" id="importJobsFile" accept=".json,application/json" hidden>
-          </div>
-        </div>
-      </div>
-      <!-- 卸载前手动备份提醒：纯静态文案，无按钮、无弹窗、不读数据、不绑定事件 -->
-      <p id="backupNotice" class="backup-notice">温馨提示：卸载插件前，请先手动导出「公司黑名单」和「职位黑名单」备份。卸载后本机数据会被浏览器一并清除，且无法在卸载过程中导出，重装后可用上方「导入」恢复。</p>
-    </section>
-
     <footer class="popup-footer">
       数据存储在本机浏览器中 · 各平台隔离 · 不调用官方屏蔽接口
     </footer>

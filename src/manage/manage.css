@@ -575,35 +575,6 @@ body {
   white-space: nowrap;
 }
 
-/* 备份与恢复 */
-.jk-backup-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-  gap: 10px;
-}
-
-.jk-backup-item {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  padding: 10px 12px;
-  border: 1px solid #f1f5f9;
-  border-radius: 8px;
-  background: #fbfcfe;
-}
-
-.jk-backup-name {
-  color: #475569;
-  font-size: 13px;
-}
-
-.jk-backup-actions {
-  display: flex;
-  gap: 6px;
-}
-
-/* 卸载前手动备份提醒：浅色信息提示（浅底 + 主题色左边框 + 深色文字），非危险语义 */
 .jk-backup-notice {
   margin: 12px 0 0;
   padding: 10px 14px;
@@ -930,9 +901,6 @@ body[data-module="backup"] .jk-tabs { display: none; }
 .jk-backup-result .jk-result-msg.ok { background: var(--jk-primary-soft); color: var(--jk-primary-text); }
 .jk-backup-result .jk-result-msg.err { background: #fef2f2; color: #b91c1c; }
 
-.jk-legacy-backup { margin-top: 14px; border: 1px solid var(--jk-border); border-radius: 10px; padding: 10px 14px; }
-.jk-legacy-backup summary { cursor: pointer; font-size: 13px; font-weight: 600; }
-.jk-legacy-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px,1fr)); gap: 10px; margin-top: 12px; }
 
 /* 恢复前二次确认弹层 */
 .jk-confirm-mask {

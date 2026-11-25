@@ -77,28 +77,7 @@ test('sanitizeSettings：合法值与非法值回退', () => {
   assert.equal(storage.sanitizeSettings({ enabled: 'yes' }).enabled, true, '非法 enabled 回退默认');
 });
 
-test('validateSettingsBackup：结构校验', () => {
-  assert.equal(storage.validateSettingsBackup(null).ok, false);
-  assert.equal(storage.validateSettingsBackup({}).ok, false, '无 minSalaryK/enabled');
-  const ok = storage.validateSettingsBackup({ minSalaryK: 25, enabled: false });
-  assert.equal(ok.ok, true);
-  assert.equal(ok.data.minSalaryK, 25);
-  assert.equal(ok.data.enabled, false);
-});
 
-test('buildSettingsBackup / buildCompanyBackup / buildJobBackup：导出结构与清洗', () => {
-  const s = storage.buildSettingsBackup({ settings: { minSalaryK: 35, enabled: true } });
-  assert.deepEqual(s, { version: 1, minSalaryK: 35, enabled: true });
-
-  const c = storage.buildCompanyBackup({ companies: [{ name: '腾讯' }, { name: '腾讯' }] });
-  assert.equal(c.version, 1);
-  assert.equal(typeof c.updatedAt, 'string');
-  assert.equal(c.companies.length, 1);
-
-  const j = storage.buildJobBackup({ jobs: [{ key: 'jobId:x' }, { key: 'jobId:x' }] });
-  assert.equal(j.version, 1);
-  assert.equal(j.jobs.length, 1);
-});
 
 test('异步 addCompany / removeCompany / clearCompanies：去重与删除', async () => {
   reset();
@@ -150,28 +129,6 @@ test('异步 setSettings：局部更新不重置其他字段，非法值回退',
   assert.equal(s.minSalaryK, 5, '越界值回退默认 5');
 });
 
-test('异步 importBackup：settings/companies/jobs 三类合并去重', async () => {
-  reset();
-  await storage.addCompany('腾讯');
-  await storage.addJob({ jobId: 'x' });
-  await storage.setSettings({ minSalaryK: 30 });
-
-  const result = await storage.importBackup({
-    settings: { minSalaryK: 40, enabled: false },
-    companies: [{ name: '腾讯' }, { name: '阿里' }],
-    jobs: [{ key: 'jobId:x' }, { key: 'jobId:y' }]
-  });
-
-  assert.equal(result.companiesAdded, 1);
-  assert.equal(result.jobsAdded, 1);
-  assert.deepEqual(result.total, { companies: 2, jobs: 2 });
-
-  const data = await storage.getAllData();
-  assert.equal(data.settings.minSalaryK, 40);
-  assert.equal(data.settings.enabled, false);
-  assert.deepEqual(data.companies.map((x) => x.name), ['腾讯', '阿里']);
-  assert.deepEqual(data.jobs.map((x) => x.key), ['jobId:x', 'jobId:y']);
-});
 
 test('异步 getAllData：读取时统一规范化脏数据', async () => {
   reset();

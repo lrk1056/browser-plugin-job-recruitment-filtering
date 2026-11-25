@@ -529,46 +529,6 @@ body {
   margin-top: 8px;
 }
 
-/* 备份区 */
-.backup-grid {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.backup-item {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 7px 9px;
-  border: 1px solid #f1f5f9;
-  border-radius: 8px;
-  background: #fbfcfe;
-}
-
-.backup-name {
-  color: #475569;
-  font-size: 12px;
-}
-
-.backup-actions {
-  display: flex;
-  gap: 6px;
-}
-
-/* 卸载前手动备份提醒：浅色信息提示（浅底 + 主题色左边框 + 深色文字），非危险语义 */
-.backup-notice {
-  margin: 10px 0 0;
-  padding: 8px 10px;
-  border: 1px solid var(--primary-border, #dbeafe);
-  border-left: 4px solid var(--primary);
-  border-radius: 8px;
-  background: var(--primary-soft, #f0f6ff);
-  color: #334155;
-  font-size: 11px;
-  line-height: 1.6;
-}
-
 .popup-footer {
   padding: 6px 2px 0;
   color: #94a3b8;

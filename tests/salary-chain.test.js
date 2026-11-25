@@ -90,21 +90,6 @@ test('mergeJobs：去重时保留先出现记录的 salaryText', () => {
   assert.equal(merged[1].salaryText, 'THIRD');
 });
 
-test('validateJobBackup：导入校验保留 salaryText', () => {
-  const raw = {
-    version: 1,
-    updatedAt: '2026-01-01T00:00:00.000Z',
-    jobs: [
-      { key: 'j1', company: 'A', title: 'B', salaryText: '16-21K' },
-      { key: 'j2', company: 'C', title: 'D' }
-    ]
-  };
-  const out = bl.validateJobBackup(raw);
-  assert.equal(out.ok, true);
-  assert.equal(out.data.jobs[0].salaryText, '16-21K');
-  assert.equal(out.data.jobs[1].salaryText, '');
-  assert.equal(out.data.updatedAt, '2026-01-01T00:00:00.000Z');
-});
 
 test('storage.addJob：info.salaryText 落库到 chrome.storage.local', async () => {
   reset();
@@ -137,63 +122,8 @@ test('storage.normalizeData / getAllData：读取旧数据时补齐 salaryText �
   assert.equal(data.jobs[0].salaryText, '');
 });
 
-test('导入含 salaryText 的 jobs.json 后薪资不丢（validateJobBackup → importBackup → getAllData）', async () => {
-  reset();
-  const jobsJson = {
-    version: 1,
-    updatedAt: '2026-02-02T00:00:00.000Z',
-    jobs: [
-      { key: 'jobId:imp1', jobId: 'imp1', company: '字节', title: '算法', salaryText: '40-60K' },
-      { key: 'imp2', company: '阿里', title: '前端', salaryText: '' }
-    ]
-  };
-  const checked = bl.validateJobBackup(JSON.parse(JSON.stringify(jobsJson)));
-  assert.equal(checked.ok, true);
-  const result = await storage.importBackup({ jobs: checked.data.jobs });
-  assert.equal(result.jobsAdded, 2);
 
-  const data = await storage.getAllData();
-  assert.deepEqual(data.jobs.map((x) => x.salaryText), ['40-60K', '']);
-});
 
-test('buildJobBackup：导出内容带 salaryText，且 JSON 序列化往返不丢失', () => {
-  const data = {
-    jobs: [
-      { key: 'j1', company: 'A', title: 'B', salaryText: '16-21K' },
-      { key: 'j2', company: 'C', title: 'D', salaryText: '面议' },
-      { key: 'j3', company: 'E', title: 'F' }
-    ]
-  };
-  const backup = storage.buildJobBackup(data);
-  assert.equal(backup.version, 1);
-  assert.equal(typeof backup.updatedAt, 'string');
-  assert.deepEqual(backup.jobs.map((x) => x.salaryText), ['16-21K', '面议', '']);
-
-  const roundTrip = JSON.parse(JSON.stringify(backup));
-  assert.equal(roundTrip.jobs[0].salaryText, '16-21K');
-  assert.equal(roundTrip.jobs[1].salaryText, '面议');
-  assert.equal(roundTrip.jobs[2].salaryText, '');
-});
-
-test('薪资字段端到端往返：addJob 落库 → 导出 → 清空 → 重新导入 → 读取一致', async () => {
-  reset();
-  await storage.addJob({ jobId: 'e2e', company: '腾讯', title: '后端', location: '深圳', salaryText: '30-50K' }, 'manual');
-  const before = await storage.getAllData();
-
-  const exported = storage.buildJobBackup(before);
-  assert.equal(exported.jobs[0].salaryText, '30-50K', '导出第一步不能丢');
-
-  await storage.clearJobs();
-  assert.equal((await storage.getJobBlacklist()).length, 0, '确认已清空，后续读取来自导入');
-
-  const checked = bl.validateJobBackup(JSON.parse(JSON.stringify(exported)));
-  await storage.importBackup({ jobs: checked.data.jobs });
-  const after = await storage.getAllData();
-
-  assert.equal(after.jobs.length, 1);
-  assert.equal(after.jobs[0].salaryText, '30-50K', '导出→导入闭环后薪资字段必须原样保留');
-  assert.equal(after.jobs[0].key, 'jobId:e2e');
-});
 
 test('展示层取值：displaySalary 语义（空值显示占位符）可从记录字段推导', () => {
   // 展示层为 DOM 脚本，此处验证其输入字段在链路末端依然可读且非空化。

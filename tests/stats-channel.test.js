@@ -445,11 +445,6 @@ test('C3 content 侧诊断字段与 [jk] scan 日志保留未动（零误删）'
 
 // ===================== D. notifyContent 通道 =====================
 
-test('D1 静态：设置/清空/删除/导入 5 处 notifyContent 调用点全部保留', () => {
-  const js = stripComments(read(POPUP_JS));
-  const hits = (js.match(/notifyContent\(\);/g) || []).length;
-  assert.ok(hits >= 5, `notifyContent 调用点应至少 5 处，实际 ${hits}`);
-});
 
 test('D2 运行时：改设置触发 tabs.sendMessage(BOSS_FILTER_REFRESH)，目标为 tab.id，两层消费 lastError', async () => {
   const env = setupEnv({ response: { ok: false }, lastError: new Error('no receiver') });
@@ -511,72 +506,3 @@ test('E1 零越界：方案 B 仅改 content 按钮文案/样式，统计通道�
   assert.deepEqual(JSON.parse(read('manifest.json')).permissions, ['storage'], '权限仍仅 storage');
 });
 
-test('E2 保留项运行时：双 Tab 零写、两类黑名单展示、删除/清空/导出、设置、PUA/字段拆分/XSS、管理页入口', async () => {
-  const env = setupEnv({ response: { ok: false } });
-  await flush();
-
-  // 两类黑名单全量展示 + 计数
-  assert.equal(env.el('companyCount').textContent, '2');
-  assert.equal(env.el('jobCount').textContent, '3');
-  assert.ok(env.el('companyList').innerHTML.includes('字节跳动'));
-  assert.ok(env.el('jobList').innerHTML.includes('岗位甲'));
-
-  // PUA 解码 + 字段拆分
-  assert.ok(env.el('jobList').innerHTML.includes('15-25K'), 'PUA 薪资应解码');
-  assert.ok(!env.el('jobList').innerHTML.includes(PUA_SALARY), '不得残留 PUA 码点');
-  assert.ok(env.el('jobList').innerHTML.includes('屏蔽时薪资：15-25K'), '拆出的薪资应展示');
-  assert.ok(env.el('jobList').innerHTML.includes('海淀区'), '回填的地点应展示');
-  assert.ok(env.el('jobList').innerHTML.includes('中级java开发工程师'), '拆分后标题保留');
-
-  // XSS 转义（公司 / 岗位 / 关键词）
-  assert.ok(env.el('companyList').innerHTML.includes('&lt;img'));
-  assert.ok(env.el('jobList').innerHTML.includes('&lt;img'));
-  assert.ok(!env.el('jobList').innerHTML.includes('<img'));
-  assert.ok(env.el('keywordTags').innerHTML.includes('&lt;img'));
-  assert.ok(env.el('keywordTags').innerHTML.includes('外包'));
-
-  // 双 Tab 切换零写 storage
-  const writesBefore = env.calls.writes.slice();
-  env.click('tabJob');
-  assert.equal(env.el('panelJob').hidden, false);
-  assert.equal(env.el('panelCompany').hidden, true);
-  assert.equal(env.el('tabJob').getAttribute('aria-selected'), 'true');
-  env.click('tabCompany');
-  assert.equal(env.el('panelCompany').hidden, false);
-  assert.deepEqual(env.calls.writes, writesBefore, 'Tab 切换不得写 storage');
-
-  // 岗位删除（用存储原值 key）+ 二次确认清空
-  const btn = new El();
-  btn.setAttribute('data-remove-job', 'job:pua');
-  const fakeTarget = { closest(sel) { return sel.includes('data-remove-job') ? btn : null; } };
-  env.el('jobList').fire('click', { target: fakeTarget });
-  await flush();
-  assert.deepEqual(env.calls.removes, ['job:pua'], '删除键必须为存储原值');
-  env.click('jobClearBtn');
-  env.click('jobClearBtn');
-  await flush();
-  assert.deepEqual(env.calls.clears, ['jobs'], '二次确认清空岗位仍工作');
-
-  // 两类导出
-  env.click('exportCompanies');
-  env.click('exportJobs');
-  assert.deepEqual(env.calls.downloads.map((d) => d.filename), ['companies.json', 'jobs.json']);
-
-  // 设置仍可保存
-  env.el('minSalaryInput').value = '30';
-  env.change('minSalaryInput');
-  await flush();
-  assert.ok(env.calls.writes.includes('setSettings'), '薪资门槛设置仍可保存');
-
-  // openManagePage 仍用 tabs.create 指向 manage.html
-  env.click('openManageBtn');
-  assert.equal(env.calls.tabsCreate.length, 1, '应通过 chrome.tabs.create 打开管理页');
-  assert.ok(env.calls.tabsCreate[0].url.includes('manage.html'));
-
-  // 脚本顺序（静态）
-  const html = read(POPUP_HTML);
-  const order = ['font.js', 'salary.js', 'fields.js', 'blacklist.js', 'storage.js', 'popup.js']
-    .map((f) => html.indexOf(f));
-  assert.ok(order.every((n, i) => n >= 0 && (i === 0 || n > order[i - 1])),
-    '脚本顺序必须为 font → salary → fields → blacklist → storage → popup');
-});

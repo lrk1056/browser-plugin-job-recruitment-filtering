@@ -252,8 +252,8 @@ Chrome / Edge 的 Manifest V3 **无法拦截、取消或延迟浏览器原生卸
 扩展只在 Popup 与独立管理页的「备份与恢复」区各放一条**纯静态文字提醒**，如实说明这一点；该提醒不读数据、不弹窗、不导航、不联网、不绑定任何事件。提醒的页面位置见 [备份与恢复截图](assets/manage-backup.png)。
 
 - **数据随卸载被浏览器清除**：所有配置与黑名单只存在本机 `chrome.storage.local`，浏览器卸载扩展时会一并清掉，且无法在卸载过程中导出。
-- **卸载前请手动备份**：务必在卸载**之前**，用「备份与恢复」区的「导出」按钮分别保存 `companies.json`（公司黑名单）与 `jobs.json`（职位黑名单）。
-- **重装后用导入恢复**：重新安装扩展后，用对应「导入」按钮即可恢复（导入为合并去重，不会覆盖已有数据）。配置（薪资阈值与开关）不提供导入导出，重装后在 Popup 里重新设置即可。
+- **卸载前请手动备份**：务必在卸载**之前**，到管理页「备份与恢复」用「一键备份全部」导出 v2 总备份文件（含三平台公司/岗位/关键词）。
+- **重装后用一键恢复**：重新安装扩展后，用「一键恢复」导入该文件即可（合并去重，不覆盖已有数据）。配置（薪资阈值与开关）不提供导入导出。
 
 ## Popup 路由切换验证
 
@@ -278,56 +278,38 @@ Popup 已修复「离开平台页残留旧平台」与「跨平台切换闪烁�
 - **前置校验**：选择文件后立即校验结构与格式、版本、平台数据完整性；失败会阻止恢复并给出**具体原因 + 修正提示**，通过后才弹二次确认执行。
 - **冲突策略**：仅跳过重复项（按归一化名称 / job key / 关键词键），不覆盖本地已有数据；空关键词数组不会清空本地。
 - **结果反馈**：按平台和整体展示写入 / 跳过数量。
-- **旧版 v1 文件**：保留在折叠区兼容，仅按当前平台导入到对应类型。
+- **旧版 v1 备份已移除**：管理页与 Popup 不再提供旧的两类文件导入导出，仅保留 v2 一键备份/恢复。
 
-> 维度矩阵（单平台 + 单维度的导出/导入）已移除；底层 `job-filter-dimension` 格式与相关 API 仍保留在 storage 层，供将来按需启用。
+> 维度矩阵（单平台 + 单维度的导出/导入）与旧版 v1 两类文件备份均已移除，界面与 API 只保留 v2 一键备份/恢复这一条干净路径。
 
 ## JSON 数据格式
 
-> 备份文件本身不写入平台字段（保持 v1 格式兼容）；在哪个平台导出/导入，数据就归属哪个平台。文件名建议加平台前缀（如 `boss-companies.json`）以便区分。
-
-`companies.json`
+插件只使用 v2 一键备份格式（由「一键备份全部」导出、「一键恢复」导入）：
 
 ```json
 {
-  "version": 1,
-  "updatedAt": "2026-11-23T04:00:00.000Z",
-  "companies": [
-    { "name": "示例科技有限公司", "reason": "manual", "createdAt": "2026-11-23T04:00:00.000Z" }
-  ]
-}
-```
-
-`jobs.json`
-
-```json
-{
-  "version": 1,
-  "updatedAt": "2026-11-23T04:00:00.000Z",
-  "jobs": [
-    {
-      "key": "jobId:xxxxx",
-      "jobId": "xxxxx",
-      "company": "示例科技有限公司",
-      "title": "JAVA开发",
-      "location": "北京·海淀区·上地",
-      "salaryText": "16-21K",
-      "reason": "manual",
-      "createdAt": "2026-11-23T04:00:00.000Z"
+  "format": "job-filter-unified-backup",
+  "version": 2,
+  "updatedAt": "2026-11-25T04:00:00.000Z",
+  "includes": ["companies", "jobs", "keywords"],
+  "platforms": {
+    "boss": {
+      "companies": [{ "name": "示例科技", "reason": "manual", "createdAt": "2026-11-25T04:00:00.000Z", "platform": "boss" }],
+      "jobs": [{ "key": "jobId:xxx", "jobId": "xxx", "company": "示例科技", "title": "JAVA开发", "location": "北京", "salaryText": "16-21K", "reason": "manual", "createdAt": "2026-11-25T04:00:00.000Z", "platform": "boss" }],
+      "keywords": ["外包", "外派", "培训"]
     },
-    {
-      "key": "示例科技有限公司|前端工程师|深圳·南山区",
-      "jobId": "",
-      "company": "示例科技有限公司",
-      "title": "前端工程师",
-      "location": "深圳·南山区",
-      "salaryText": "20-50k",
-      "reason": "manual",
-      "createdAt": "2026-11-23T04:00:00.000Z"
-    }
-  ]
+    "zhaopin": { "companies": [], "jobs": [], "keywords": [] },
+    "liepin": { "companies": [], "jobs": [], "keywords": [] }
+  }
 }
 ```
+
+说明：
+- `keywords` 为空数组时原样保留，不会被回填为默认词；
+- 导入/恢复为合并去重（按归一化公司名 / job key / 关键词键），只跳过重复项，不覆盖本地已有数据；
+- 恢复前会校验结构与版本，失败时阻止操作并给出具体原因与修正提示。
+
+旧版 v1 的 `companies.json` / `jobs.json` 两类文件已不再支持。
 
 ## 目录结构
 
@@ -403,6 +385,6 @@ boss-job-filter/
   包含匹配、忽略大小写与空白，命中时返回原始关键词便于诊断，空数组不过滤。默认词由冻结常量
   `DEFAULT_TITLE_KEYWORDS` 提供，每次取用都经 `sanitizeKeywords` 生成独立副本。
   数据顶层 `keywords` 字段的升级兼容：`undefined` / 非数组回退默认副本，数组（含用户主动清空的 `[]`）原样清洗保留。
-  该字段不进入任何备份函数，也不被 `importBackup` 读取。
+  在 v2 一键备份中，`keywords` 按平台独立进入备份文件；空数组原样保留，不被回填。
 - **诊断通道**：content script 在内存中维护扫描统计，Pop-up 通过 `BOSS_FILTER_STATS` 消息读取；
   不写 storage、不新增权限，日志使用中性 `[jk] scan` 前缀；关键字命中单独计入 `hiddenByKeyword`。

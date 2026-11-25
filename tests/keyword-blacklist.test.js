@@ -170,33 +170,6 @@ test('B3：5 个关键词 API 真跑——去重 / 空词抛错 / 忽略大小�
   assert.deepEqual(await realStorage.getAllData().then((d) => d.keywords), ['外包', '外派', '培训']);
 });
 
-test('B4：导入导出边界不变——keywords 不进备份、导入含 keywords 也忽略', async () => {
-  const area = installChromeStorage({
-    bossFilterData: realStorage.normalizeData({
-      settings: { minSalaryK: 25, enabled: false },
-      companies: [{ name: '字节', reason: 'manual', createdAt: '2020-01-01T00:00:00.000Z' }],
-      jobs: [],
-      keywords: ['自有词']
-    })
-  });
-  const before = await realStorage.getKeywords();
-  assert.deepEqual(before, ['自有词']);
-  await realStorage.importBackup({ keywords: ['恶意'], companies: [{ name: '阿里' }] });
-  assert.deepEqual(await realStorage.getKeywords(), before, '导入文件里的 keywords 必须被忽略');
-
-  const data = await realStorage.getAllData();
-  ['buildCompanyBackup', 'buildJobBackup', 'buildSettingsBackup'].forEach((fn) => {
-    const backup = realStorage[fn](data);
-    assert.equal(hasOwn(backup, 'keywords'), false, `${fn} 不得包含 keywords 键`);
-  });
-  assert.deepEqual(Object.keys(realStorage.buildCompanyBackup(data)).sort(),
-    ['companies', 'updatedAt', 'version']);
-  assert.deepEqual(Object.keys(realStorage.buildJobBackup(data)).sort(),
-    ['jobs', 'updatedAt', 'version']);
-  assert.deepEqual(Object.keys(realStorage.buildSettingsBackup(data)).sort(),
-    ['enabled', 'minSalaryK', 'version']);
-  assert.ok(area._raw.bossFilterData.keywords.includes('自有词'));
-});
 
 test('B5：公司黑名单数据本身读写正常（证明 Popup 删除入口移除未破坏数据层）', async () => {
   installChromeStorage({});
@@ -914,49 +887,6 @@ test('E3：命中统计 = salary + blacklist + keyword，并同步刷新 keyword
   assert.ok(env.el('scanStats').textContent.includes('隐藏 6'));
 });
 
-test('E4：其余功能仍工作——岗位 Tab / 设置 / 导入导出 / 管理页入口 / PUA 与字段拆分 / XSS', async () => {
-  const env = setupPopup(popupData(), { ok: false });
-  await flush();
-  // 岗位 Tab 切换
-  env.click('tabJob');
-  assert.equal(env.el('panelJob').hidden, false);
-  assert.equal(env.el('panelCompany').hidden, true);
-  assert.equal(env.el('tabJob').getAttribute('aria-selected'), 'true');
-  // 设置
-  env.el('minSalaryInput').value = '30';
-  env.el('minSalaryInput').fire('change', { target: env.el('minSalaryInput') });
-  await flush();
-  assert.ok(env.calls.writes.includes('setSettings'));
-  // 导出仍只有公司 / 岗位两类
-  env.click('exportCompanies');
-  env.click('exportJobs');
-  assert.deepEqual(env.downloads.map((d) => d.filename), ['companies.json', 'jobs.json']);
-  const jobJson = JSON.parse(await env.downloads[1].blob.text());
-  assert.equal(hasOwn(jobJson, 'keywords'), false, '岗位备份不得含 keywords');
-  // 导入仍只带对应字段
-  const input = env.el('importCompaniesFile');
-  input.files = [{ text: async () => JSON.stringify({ companies: [{ name: '新公司' }], keywords: ['恶意'] }) }];
-  input.fire('change');
-  await flush();
-  assert.equal(env.calls.imports.length, 1);
-  assert.deepEqual(Object.keys(env.calls.imports[0]), ['companies'], '导入只带 companies 字段');
-  assert.equal(env.calls.imports[0].companies[0].name, '新公司');
-  assert.equal(hasOwn(env.calls.imports[0], 'keywords'), false, '导入不得携带 keywords');
-  // 管理页入口
-  env.click('openManageBtn');
-  assert.equal(env.calls.tabsCreate.length, 1);
-  assert.ok(env.calls.tabsCreate[0].url.includes('manage.html'));
-  // PUA 解码 + 字段拆分 + XSS
-  assert.ok(env.el('jobList').innerHTML.includes('15-25K'), 'PUA 薪资应解码');
-  assert.ok(env.el('jobList').innerHTML.includes('中级java开发工程师'), '标题应拆出薪资');
-  assert.equal(env.el('jobList').innerHTML.includes('中级java开发工程师15-25K'), false);
-  const evilData = popupData();
-  evilData.companies = [{ name: '<img src=x onerror=alert(1)>', reason: 'manual', createdAt: 't0' }];
-  const env2 = setupPopup(evilData, { ok: false });
-  await flush();
-  assert.ok(env2.el('companyList').innerHTML.includes('&lt;img'));
-  assert.equal(env2.el('companyList').innerHTML.includes('<img'), false);
-});
 
 // =====================================================================
 // F. 硬约束
@@ -986,38 +916,6 @@ test('F2：两页面脚本顺序 font → salary → fields → blacklist → st
   });
 });
 
-test('F3：导入导出仍只有公司 / 岗位两类，无关键词导出入口', () => {
-  const EXPORT_IDS = {
-    'src/popup/popup.html': ['exportCompanies', 'exportJobs', 'importCompaniesBtn',
-      'importJobsBtn', 'importCompaniesFile', 'importJobsFile'],
-    'src/manage/manage.html': ['jkExportCompanies', 'jkExportJobs', 'jkImportCompanies',
-      'jkImportJobs', 'jkImportCompaniesFile', 'jkImportJobsFile']
-  };
-  Object.keys(EXPORT_IDS).forEach((page) => {
-    const html = read(page);
-    EXPORT_IDS[page].forEach((id) => {
-      assert.ok(html.includes('id="' + id + '"'), `${page} 应保留 ${id}`);
-    });
-    if (page.includes('popup')) {
-      // Popup 允许关键词「展示」id（keywordTags / keywordHitStats），但不得有维护或备份控件。
-      ['exportKeywords', 'importKeywords', 'keywordAddInput', 'keywordAddBtn',
-        'keywordClearBtn', 'jkAddKeyword', 'jkClearKeywords'].forEach((id) => {
-        assert.equal(html.includes(id), false, `${page} 不应出现关键词维护/导出控件 ${id}`);
-      });
-    } else {
-      // 管理页应有维护入口，但仍不得有关键词备份按钮。
-      ['jkAddKeyword', 'jkClearKeywords', 'jkResetKeywords'].forEach((id) => {
-        assert.ok(html.includes('id="' + id + '"'), `${page} 应保留 ${id}`);
-      });
-      ['exportKeywords', 'importKeywords', 'jkExportKeywords', 'jkImportKeywords'].forEach((id) => {
-        assert.equal(html.includes(id), false, `${page} 不应出现 ${id}`);
-      });
-    }
-  });
-  const js = stripComments(read('src/core/storage.js'));
-  assert.ok(/function importBackup/.test(js));
-  assert.equal(/incoming\.keywords/.test(js), false, 'importBackup 不得处理 keywords');
-});
 
 test('F4：README 四 Tab / 关键词规则 / 备份边界 / 风控 PUA 字段拆分说明齐备', () => {
   const r = read('README.md');
