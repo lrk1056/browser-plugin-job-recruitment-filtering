@@ -580,3 +580,23 @@ test('备份页：仅保留全局一键备份/恢复，矩阵已移除，校验�
   assert.ok(js.includes('if (!check.ok) {'), '校验失败必须阻止继续操作');
   assert.ok(js.includes('openConfirm('), '执行恢复前应有二次确认');
 });
+
+test('图标：PNG 更紧凑、SVG 源可用、UI emoji 已改为内联 SVG', () => {
+  const manifest = JSON.parse(read('manifest.json'));
+  const files = [];
+  Object.values(manifest.action.default_icon).forEach((f) => files.push(f));
+  Object.values(manifest.icons).forEach((f) => files.push(f));
+  assert.ok(files.includes('icons/icon.svg'), '清单应包含 SVG 图标源');
+  assert.ok(require('fs').existsSync(require('path').resolve(__dirname, '..', 'icons/icon.svg')), 'SVG 图标文件应存在');
+  ['16', '48', '128'].forEach((s) => assert.ok(require('fs').existsSync(require('path').resolve(__dirname, '..', 'icons/icon' + s + '.png')), 'PNG 回退应保留'));
+
+  const svg = read('icons/icon.svg');
+  assert.ok(/<svg[\s>]/.test(svg) && svg.includes('viewBox="0 0 128 128"'), 'SVG 应为矢量 viewBox');
+  assert.ok(svg.includes('#16a34a') && svg.includes('#2563eb') && svg.includes('#ea580c'),
+    'SVG 应保留三平台色');
+
+  const popup = read('src/popup/popup.html');
+  const manage = read('src/manage/manage.html');
+  assert.ok(!popup.includes('🌐') && popup.includes('<svg'), 'Popup 的地球 emoji 应改为内联 SVG');
+  assert.ok(!manage.includes('📄') && manage.includes('<svg'), '管理页的文档 emoji 应改为内联 SVG');
+});
