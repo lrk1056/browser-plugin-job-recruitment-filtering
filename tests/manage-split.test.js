@@ -45,17 +45,17 @@ test('manage.html：公司与岗位是两个独立表格，字段表头各归其
   assert.ok(!html.includes('id="jkEmpty"'), '旧的单一 jkEmpty 应已被两个面板各自的空状态取代');
 
   const rowsAt = html.indexOf('id="jkRows"');
-  const companyAt = html.indexOf('id="jkCompanySection"');
-  const companyEmptyAt = html.indexOf('id="jkCompanyEmpty"');
   const jobAt = html.indexOf('id="jkJobSection"');
   const jobEmptyAt = html.indexOf('id="jkJobEmpty"');
+  const companyAt = html.indexOf('id="jkCompanySection"');
+  const companyEmptyAt = html.indexOf('id="jkCompanyEmpty"');
   assert.ok(html.includes('<div id="jkRows" class="jk-tables">'), 'jkRows 应是两表共同容器');
-  assert.ok(rowsAt > 0 && rowsAt < companyAt && companyAt < companyEmptyAt &&
-    companyEmptyAt < jobAt && jobAt < jobEmptyAt,
-  'jkRows 必须是两表共同祖先，两个空状态分别嵌在各自的 table-section 内');
+  assert.ok(rowsAt > 0 && rowsAt < jobAt && jobAt < jobEmptyAt &&
+    jobEmptyAt < companyAt && companyAt < companyEmptyAt,
+  'jkRows 必须是两表共同祖先，两个空状态分别嵌在各自的 table-section 内（岗位在前）');
 
-  const companyThead = html.slice(companyAt, jobAt);
   const jobThead = html.slice(jobAt, jobEmptyAt);
+  const companyThead = html.slice(companyAt, companyEmptyAt);
   assert.ok(!companyThead.includes('地点') && !companyThead.includes('屏蔽时薪资'),
     '公司表不应出现「地点 / 屏蔽时薪资」列');
   assert.ok(jobThead.includes('地点') && jobThead.includes('屏蔽时薪资'),
@@ -214,31 +214,31 @@ test('manage.js：Tab 点击切换面板可见性，且两个列表始终各自�
   const env = setupManage(sampleData());
   await flush();
 
-  const tabKeys = ['company', 'job', 'backup'];
+  const tabKeys = ['job', 'company', 'backup'];
   const panelHidden = () => {
     const panels = { company: 'jkPanelCompany', job: 'jkPanelJob', backup: 'jkPanelBackup' };
     return tabKeys.map((k) => env.el(panels[k]).hidden);
   };
 
-  assert.deepEqual(panelHidden(), [false, true, true], '初始仅公司面板可见');
+  assert.deepEqual(panelHidden(), [false, true, true], '初始仅岗位面板可见');
   assert.ok(env.el('jkCompanyRows').innerHTML.includes('字节跳动'));
   assert.ok(env.el('jkJobRows').innerHTML.includes('算法工程师'));
 
-  env.clickTab('job');
-  assert.deepEqual(panelHidden(), [true, false, true], '岗位 Tab：仅岗位面板可见');
-  assert.equal(env.el('jkTabJob').getAttribute('aria-selected'), 'true');
-  assert.equal(env.el('jkTabCompany').getAttribute('aria-selected'), 'false');
-  assert.ok(env.el('jkTabJob').classList.contains('is-active'), '激活 Tab 应有 is-active 高亮');
-  assert.ok(!env.el('jkTabCompany').classList.contains('is-active'));
-  assert.ok(env.el('jkJobRows').innerHTML.includes('算法工程师'), '隐藏的公司数据不应影响岗位列表');
+  env.clickTab('company');
+  assert.deepEqual(panelHidden(), [true, false, true], '公司 Tab：仅公司面板可见');
+  assert.equal(env.el('jkTabCompany').getAttribute('aria-selected'), 'true');
+  assert.equal(env.el('jkTabJob').getAttribute('aria-selected'), 'false');
+  assert.ok(env.el('jkTabCompany').classList.contains('is-active'), '激活 Tab 应有 is-active 高亮');
+  assert.ok(!env.el('jkTabJob').classList.contains('is-active'));
+  assert.ok(env.el('jkCompanyRows').innerHTML.includes('字节跳动'), '隐藏的岗位数据不应影响公司列表');
 
   env.clickTab('backup');
   assert.deepEqual(panelHidden(), [true, true, false], '备份 Tab：仅备份面板可见');
   assert.ok(env.el('jkJobRows').innerHTML.includes('算法工程师'), '切到备份 Tab 后列表数据仍在');
 
-  env.clickTab('company');
-  assert.deepEqual(panelHidden(), [false, true, true], '公司 Tab：公司面板恢复可见');
-  assert.ok(env.el('jkCompanyRows').innerHTML.includes('字节跳动'), '切回后公司数据原样保留');
+  env.clickTab('job');
+  assert.deepEqual(panelHidden(), [false, true, true], '岗位 Tab：岗位面板恢复可见');
+  assert.ok(env.el('jkJobRows').innerHTML.includes('算法工程师'), '切回后岗位数据原样保留');
 });
 
 test('manage.js：两表删除委托分别命中 removeCompany / removeJob', async () => {

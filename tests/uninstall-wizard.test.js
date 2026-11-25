@@ -522,8 +522,8 @@ test('运行时：管理页三 Tab 切换/筛选/排序/分页对 storage 写 AP
   await flush();
   const readsAfterInit = env.calls.getAllData;
 
-  assert.equal(env.el('jkPanelCompany').hidden, false, '初始只显示公司面板');
-  assert.equal(env.el('jkPanelJob').hidden, true);
+  assert.equal(env.el('jkPanelJob').hidden, false, '初始只显示岗位面板');
+  assert.equal(env.el('jkPanelCompany').hidden, true);
   assert.equal(env.el('jkPanelBackup').hidden, true);
 
   env.click('jkTabBackup');

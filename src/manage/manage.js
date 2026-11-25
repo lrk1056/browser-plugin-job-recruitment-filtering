@@ -154,8 +154,8 @@
     if (next === 'backup') {
       switchTab('backup');
     } else if (activeTab === 'backup') {
-      // 从备份返回平台管理时，若当前停在 backup Tab，回落到公司黑名单。
-      switchTab('company');
+      // 从备份返回平台管理时，若当前停在 backup Tab，回落到岗位 Tab。
+      switchTab('job');
     }
   }
 
@@ -216,7 +216,7 @@
   };
 
   var currentData = storageApi ? storageApi.createDefaultData() : null;
-  var activeTab = 'company';
+  var activeTab = 'job';
   var statusTimer = null;
   var pendingClear = new WeakMap();
   /** 当前管理平台：所有列表 / 设置 / 导入导出都限定在该平台桶内。 */
@@ -1217,7 +1217,7 @@
     } else if (urlModule === 'platform' || urlTab) {
       currentModule = 'platform';
       if (activeTab === 'backup') {
-        activeTab = 'company';
+        activeTab = 'job';
       }
     }
     var platformChanged = currentPlatform !== (storageApi && storageApi.DEFAULT_PLATFORM || 'boss');

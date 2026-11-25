@@ -494,7 +494,7 @@ function setupManage(data) {
   return {
     el, calls, messages, data,
     clickTab(tab) {
-      const ids = { company: 'jkTabCompany', keyword: 'jkTabKeyword', job: 'jkTabJob', backup: 'jkTabBackup' };
+      const ids = { job: 'jkTabJob', company: 'jkTabCompany', keyword: 'jkTabKeyword', backup: 'jkTabBackup' };
       assert.ok(ids[tab], '未知 Tab');
       el(ids[tab]).fire('click');
     },
@@ -522,9 +522,9 @@ function manageData() {
 
 test('D1：manage.html 四 Tab 结构 / aria / 顺序 / 初始可见性完整', () => {
   const html = read('src/manage/manage.html');
-  const order = ['company', 'keyword', 'job', 'backup'];
-  const ids = ['jkTabCompany', 'jkTabKeyword', 'jkTabJob', 'jkTabBackup'];
-  const panels = ['jkPanelCompany', 'jkPanelKeyword', 'jkPanelJob', 'jkPanelBackup'];
+  const order = ['job', 'company', 'keyword', 'backup'];
+  const ids = ['jkTabJob', 'jkTabCompany', 'jkTabKeyword', 'jkTabBackup'];
+  const panels = ['jkPanelJob', 'jkPanelCompany', 'jkPanelKeyword', 'jkPanelBackup'];
   ids.forEach((id) => assert.equal(idCount(html, id), 1, `应唯一存在 ${id}`));
   const tabTags = ids.map((id) => html.match(new RegExp('<button[^>]*id="' + id + '"[^>]*>'))[0]);
   const panelTags = panels.map((id) => html.match(new RegExp('<section[^>]*id="' + id + '"[^>]*>'))[0]);
@@ -536,9 +536,9 @@ test('D1：manage.html 四 Tab 结构 / aria / 顺序 / 初始可见性完整', 
     assert.ok(panelTags[i].includes('aria-labelledby="' + ids[i] + '"'), `${panels[i]} aria-labelledby 错误`);
     assert.ok(panelTags[i].includes('data-tab-panel="' + key + '"'), `${panels[i]} data-tab-panel 错误`);
   });
-  assert.ok(/aria-selected="true"[^>]*aria-controls="jkPanelCompany"/.test(tabTags[0]), '初始选中公司 Tab');
+  assert.ok(/aria-selected="true"[^>]*aria-controls="jkPanelJob"/.test(tabTags[0]), '初始选中岗位 Tab');
   assert.equal((tabTags[1].match(/aria-selected="false"/g) || []).length, 1);
-  assert.ok(!/\shidden/.test(panelTags[0]), '初始仅公司面板可见');
+  assert.ok(!/\shidden/.test(panelTags[0]), '初始仅岗位面板可见');
   [1, 2, 3].forEach((i) => assert.ok(/\shidden/.test(panelTags[i]), `${panels[i]} 初始应 hidden`));
   ['jkKeywordScroll', 'jkKeywordCount', 'jkKeywordInput', 'jkAddKeyword', 'jkResetKeywords',
     'jkClearKeywords', 'jkKeywordSection', 'jkKeywordList', 'jkKeywordEmpty']
@@ -548,13 +548,13 @@ test('D1：manage.html 四 Tab 结构 / aria / 顺序 / 初始可见性完整', 
 test('D2：Tab 点击切换面板 / aria-selected / is-active 同步，且不写 storage', async () => {
   const env = setupManage(manageData());
   await flush();
-  const panels = ['jkPanelCompany', 'jkPanelKeyword', 'jkPanelJob', 'jkPanelBackup'];
-  const tabs = ['jkTabCompany', 'jkTabKeyword', 'jkTabJob', 'jkTabBackup'];
+  const panels = ['jkPanelJob', 'jkPanelCompany', 'jkPanelKeyword', 'jkPanelBackup'];
+  const tabs = ['jkTabJob', 'jkTabCompany', 'jkTabKeyword', 'jkTabBackup'];
   const visible = () => panels.map((id) => env.el(id).hidden);
-  assert.deepEqual(visible(), [false, true, true, true], '初始仅公司面板可见');
+  assert.deepEqual(visible(), [false, true, true, true], '初始仅岗位面板可见');
 
   env.clickTab('keyword');
-  assert.deepEqual(visible(), [true, false, true, true], '点击后关键字面板可见');
+  assert.deepEqual(visible(), [true, true, false, true], '点击后关键字面板可见');
   assert.equal(env.el('jkTabKeyword').getAttribute('aria-selected'), 'true');
   assert.equal(env.el('jkTabCompany').getAttribute('aria-selected'), 'false');
   assert.ok(env.el('jkTabKeyword').classList.contains('is-active'));
@@ -563,7 +563,7 @@ test('D2：Tab 点击切换面板 / aria-selected / is-active 同步，且不写
   env.clickTab('backup');
   assert.deepEqual(visible(), [true, true, true, false]);
   env.clickTab('company');
-  assert.deepEqual(visible(), [false, true, true, true]);
+  assert.deepEqual(visible(), [true, false, true, true]);
   assert.ok(tabs.length === 4);
   assert.deepEqual(env.calls.writes, [], '纯 Tab 切换不得写 storage');
 });
@@ -607,6 +607,7 @@ test('D3：关键词添加 / 删除 / 清空二次确认 / 恢复默认，且触
 test('D4：公司 Tab 零回归——添加 / 删除 / 清空 / 筛选 / 排序 / 分页 / 滚动位置', async () => {
   const env = setupManage(manageData());
   await flush();
+  env.clickTab('company');
   assert.ok(env.el('jkCompanyRows').innerHTML.includes('字节跳动'));
   assert.ok(env.el('jkCompanyRows').innerHTML.includes('腾讯科技'));
   assert.equal(env.el('jkCompanyCount').textContent, '2');

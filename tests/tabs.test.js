@@ -34,10 +34,10 @@ const tick = () => new Promise((resolve) => setImmediate(resolve));
 async function flush() { await tick(); await tick(); await tick(); }
 const NativeURL = globalThis.URL;
 
-const TAB_KEYS = ['company', 'job', 'backup'];
-const TAB_BUTTONS = { company: 'jkTabCompany', job: 'jkTabJob', backup: 'jkTabBackup' };
-const TAB_PANELS = { company: 'jkPanelCompany', job: 'jkPanelJob', backup: 'jkPanelBackup' };
-const TAB_SCROLLS = { company: 'jkCompanyScroll', job: 'jkJobScroll', backup: 'jkBackupScroll' };
+const TAB_KEYS = ['job', 'company', 'backup'];
+const TAB_BUTTONS = { job: 'jkTabJob', company: 'jkTabCompany', backup: 'jkTabBackup' };
+const TAB_PANELS = { job: 'jkPanelJob', company: 'jkPanelCompany', backup: 'jkPanelBackup' };
+const TAB_SCROLLS = { job: 'jkJobScroll', company: 'jkCompanyScroll', backup: 'jkBackupScroll' };
 // 本轮减法后，备份区只保留公司与岗位两组导入导出（settings 组与卸载向导整块删除）。
 const BACKUP_IDS = [
   'jkExportCompanies', 'jkExportJobs',
@@ -92,8 +92,8 @@ const rowCount = (html) => (html.match(/<tr>/g) || []).length;
 
 test('三 Tab：按钮 role/aria/data-tab 完整，面板 role/aria-labelledby 完整', () => {
   const html = read('src/manage/manage.html');
-  const tabIds = 'jkTabCompany jkTabJob jkTabBackup'.split(' ');
-  const panelIds = 'jkPanelCompany jkPanelJob jkPanelBackup'.split(' ');
+  const tabIds = 'jkTabJob jkTabCompany jkTabBackup'.split(' ');
+  const panelIds = 'jkPanelJob jkPanelCompany jkPanelBackup'.split(' ');
 
   assert.ok(/role="tablist"/.test(tagOf(html, 'jkTabCompany').replace(/<button[\s\S]*/, '')) ||
     html.includes('role="tablist"'), '应有 tablist 容器');
@@ -113,19 +113,23 @@ test('三 Tab：按钮 role/aria/data-tab 完整，面板 role/aria-labelledby �
   });
 
   assert.deepEqual(tabIds.map((id) => /aria-selected="true"/.test(tagOf(html, id))),
-    [true, false, false], '初始只有公司 Tab 被选中');
-  assert.ok(!/\bhidden\b/.test(tagOf(html, 'jkPanelCompany')), '公司面板初始应可见');
-  assert.ok(/\bhidden\b/.test(tagOf(html, 'jkPanelJob')), '岗位面板初始应 hidden');
+    [true, false, false], '初始只有岗位 Tab 被选中');
+  assert.ok(!/\bhidden\b/.test(tagOf(html, 'jkPanelJob')), '岗位面板初始应可见');
+  assert.ok(/\bhidden\b/.test(tagOf(html, 'jkPanelCompany')), '公司面板初始应 hidden');
   assert.ok(/\bhidden\b/.test(tagOf(html, 'jkPanelBackup')), '备份面板初始应 hidden');
-  assert.ok(/class="jk-tab is-active"/.test(tagOf(html, 'jkTabCompany')),
+  assert.ok(/class="jk-tab is-active"/.test(tagOf(html, 'jkTabJob')),
     '激活 Tab 初始应带 is-active 高亮');
 });
 
 test('三 Tab：每个面板各有独立滚动容器，CSS hidden 守卫有效', () => {
   const html = read('src/manage/manage.html');
   const css = read('src/manage/manage.css');
-  const companyPanel = html.slice(html.indexOf(`id="${TAB_PANELS.company}"`), html.indexOf(`id="${TAB_PANELS.job}"`));
-  const jobPanel = html.slice(html.indexOf(`id="${TAB_PANELS.job}"`), html.indexOf(`id="${TAB_PANELS.backup}"`));
+  const jobStart = html.indexOf(`id="${TAB_PANELS.job}"`);
+  const companyStart = html.indexOf(`id="${TAB_PANELS.company}"`);
+  const keywordStart = html.indexOf('id="jkPanelKeyword"');
+  const backupStart = html.indexOf(`id="${TAB_PANELS.backup}"`);
+  const jobPanel = html.slice(jobStart, companyStart);
+  const companyPanel = html.slice(companyStart, keywordStart);
   const backupPanel = html.slice(html.indexOf(`id="${TAB_PANELS.backup}"`), html.indexOf('</main>'));
 
   [['company', companyPanel], ['job', jobPanel], ['backup', backupPanel]].forEach(([key, frag]) => {
@@ -144,8 +148,12 @@ test('三 Tab：每个面板各有独立滚动容器，CSS hidden 守卫有效',
 
 test('每 Tab 控件归位：公司筛选只在公司面板，岗位筛选/薪资排序只在岗位面板', () => {
   const html = read('src/manage/manage.html');
-  const companyPanel = html.slice(html.indexOf(`id="${TAB_PANELS.company}"`), html.indexOf(`id="${TAB_PANELS.job}"`));
-  const jobPanel = html.slice(html.indexOf(`id="${TAB_PANELS.job}"`), html.indexOf(`id="${TAB_PANELS.backup}"`));
+  const jobStart = html.indexOf(`id="${TAB_PANELS.job}"`);
+  const companyStart = html.indexOf(`id="${TAB_PANELS.company}"`);
+  const keywordStart = html.indexOf('id="jkPanelKeyword"');
+  const backupStart = html.indexOf(`id="${TAB_PANELS.backup}"`);
+  const jobPanel = html.slice(jobStart, companyStart);
+  const companyPanel = html.slice(companyStart, keywordStart);
 
   ['jkFilterCompany', 'jkCompanySortField', 'jkCompanySortDir', 'jkCompanyResetFilter',
     'jkCompanyPageSize', 'jkCompanyPageInfo', 'jkCompanyPrevPage', 'jkCompanyNextPage',
@@ -411,13 +419,13 @@ test('运行时：初始只有公司面板可见、aria/is-active 同步，两�
   const env = setupTabs(twoRowsData());
   await flush();
 
-  assert.deepEqual(env.tabHidden(), [false, true, true], '初始仅公司面板可见');
-  assert.equal(env.el('jkTabCompany').getAttribute('aria-selected'), 'true');
-  assert.equal(env.el('jkTabJob').getAttribute('aria-selected'), 'false');
+  assert.deepEqual(env.tabHidden(), [false, true, true], '初始仅岗位面板可见');
+  assert.equal(env.el('jkTabJob').getAttribute('aria-selected'), 'true');
+  assert.equal(env.el('jkTabCompany').getAttribute('aria-selected'), 'false');
   assert.equal(env.el('jkTabBackup').getAttribute('aria-selected'), 'false');
-  assert.ok(env.el('jkTabCompany').classList.contains('is-active'));
-  assert.ok(!env.el('jkTabJob').classList.contains('is-active'));
-  assert.equal(env.el('jkTabJob').getAttribute('tabindex'), '-1');
+  assert.ok(env.el('jkTabJob').classList.contains('is-active'));
+  assert.ok(!env.el('jkTabCompany').classList.contains('is-active'));
+  assert.equal(env.el('jkTabCompany').getAttribute('tabindex'), '-1');
   assert.ok(nameCells(env.el('jkCompanyRows').innerHTML).length === 2, '隐藏面板之外的公司表也应已渲染');
   assert.ok(nameCells(env.el('jkJobRows').innerHTML).length === 2, '岗位表应已渲染');
   assert.equal(env.el('jkCompanyListCount').textContent, '当前显示 2 / 共 2 条');
@@ -428,20 +436,20 @@ test('运行时：Tab 点击真正切换面板，高亮与 aria-selected 同步'
   const env = setupTabs(twoRowsData());
   await flush();
 
-  env.clickTab('job');
+  env.clickTab('company');
   assert.deepEqual(env.tabHidden(), [true, false, true]);
-  assert.equal(env.el('jkTabJob').getAttribute('aria-selected'), 'true');
-  assert.equal(env.el('jkTabCompany').getAttribute('aria-selected'), 'false');
-  assert.ok(env.el('jkTabJob').classList.contains('is-active'));
-  assert.ok(!env.el('jkTabCompany').classList.contains('is-active'));
+  assert.equal(env.el('jkTabCompany').getAttribute('aria-selected'), 'true');
+  assert.equal(env.el('jkTabJob').getAttribute('aria-selected'), 'false');
+  assert.ok(env.el('jkTabCompany').classList.contains('is-active'));
+  assert.ok(!env.el('jkTabJob').classList.contains('is-active'));
 
   env.clickTab('backup');
   assert.deepEqual(env.tabHidden(), [true, true, false]);
   assert.equal(env.el('jkTabBackup').getAttribute('aria-selected'), 'true');
 
-  env.clickTab('company');
+  env.clickTab('job');
   assert.deepEqual(env.tabHidden(), [false, true, true]);
-  assert.equal(env.el('jkTabCompany').getAttribute('aria-selected'), 'true');
+  assert.equal(env.el('jkTabJob').getAttribute('aria-selected'), 'true');
 });
 
 // ===== 5. 状态自管（核心证据） =====
@@ -477,6 +485,7 @@ test('状态自管：每个 Tab 的 scrollTop 独立保存并在切回时恢复'
   const env = setupTabs(twoRowsData());
   await flush();
 
+  env.clickTab('company'); // 初始在岗位，先切到公司
   env.el('jkCompanyScroll').scrollTop = 333;
   env.clickTab('job'); // 保存 company=333，进入 job（初始 0）
   assert.equal(env.el('jkJobScroll').scrollTop, 0, '首次进入岗位面板滚动位置为 0');
@@ -538,7 +547,7 @@ test('状态自管：全部状态只在内存，刷新（重新执行 IIFE）后
   await flush();
   assert.equal(second.el('jkFilterCompany').value, '', '刷新后公司关键词应重置');
   assert.equal(second.el('jkCompanyScroll').scrollTop, 0, '刷新后公司滚动位置应重置');
-  assert.deepEqual(second.tabHidden(), [false, true, true], '刷新后回到公司 Tab');
+  assert.deepEqual(second.tabHidden(), [false, true, true], '刷新后回到岗位 Tab');
 });
 
 // ===== 6. 排序 =====

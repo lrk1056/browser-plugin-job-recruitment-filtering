@@ -62,23 +62,23 @@
         <button type="button" id="refreshStatsBtn" class="btn btn-mini" title="重新读取当前职位页的统计">刷新</button>
       </div>
       <div class="keyword-display">
-        <div class="keyword-display-head">岗位名称关键字黑名单<span id="keywordHitStats" class="keyword-hit">关键词命中 0 条</span></div>
+        <div class="keyword-display-head">岗位关键字<span id="keywordHitStats" class="keyword-hit">关键词命中 0 条</span></div>
         <div id="keywordTags" class="keyword-tags"></div>
       </div>
     </section>
 
-    <!-- 黑名单双 Tab：企业黑名单 / 岗位黑名单，切换只改展示 -->
+    <!-- 黑名单双 Tab：岗位 / 公司，切换只改展示 -->
     <div class="popup-tabs" role="tablist" aria-label="黑名单类型">
-      <button type="button" id="tabCompany" class="popup-tab is-active" role="tab" data-tab="company" aria-selected="true" aria-controls="panelCompany">企业黑名单</button>
-      <button type="button" id="tabJob" class="popup-tab" role="tab" data-tab="job" aria-selected="false" aria-controls="panelJob">岗位黑名单</button>
+      <button type="button" id="tabJob" class="popup-tab is-active" role="tab" data-tab="job" aria-selected="true" aria-controls="panelJob">岗位</button>
+      <button type="button" id="tabCompany" class="popup-tab" role="tab" data-tab="company" aria-selected="false" aria-controls="panelCompany">公司</button>
     </div>
 
-    <div id="panelCompany" class="popup-panel" role="tabpanel" aria-labelledby="tabCompany" data-tab-panel="company">
+    <div id="panelCompany" class="popup-panel" role="tabpanel" aria-labelledby="tabCompany" data-tab-panel="company" hidden>
       <!-- 企业黑名单：Popup 仅展示，维护请到管理页 -->
       <section class="panel">
         <div class="panel-heading">
           <div>
-            <h2>企业黑名单</h2>
+            <h2>公司</h2>
             <p class="panel-subtitle">仅展示，维护请到管理页</p>
           </div>
           <span id="companyCount" class="badge">0</span>
@@ -88,12 +88,12 @@
       </section>
     </div>
 
-    <div id="panelJob" class="popup-panel" role="tabpanel" aria-labelledby="tabJob" data-tab-panel="job" hidden>
+    <div id="panelJob" class="popup-panel" role="tabpanel" aria-labelledby="tabJob" data-tab-panel="job">
       <!-- 职位黑名单 -->
       <section class="panel">
         <div class="panel-heading">
           <div>
-            <h2>职位黑名单</h2>
+            <h2>岗位</h2>
             <p class="panel-subtitle">按 jobId 或「公司+职位+地点」识别</p>
           </div>
           <span id="jobCount" class="badge">0</span>

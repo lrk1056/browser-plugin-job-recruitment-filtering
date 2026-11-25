@@ -128,19 +128,19 @@ test('双 Tab：HTML role / aria / data-tab / aria-controls / 文案逐字完整
   assert.ok(/<div class="popup-tabs" role="tablist" aria-label="黑名单类型">/.test(html),
     '应有 .popup-tabs[role=tablist][aria-label=黑名单类型] 容器');
   // 两个 Tab 按钮
-  assert.ok(/id="tabCompany"[^>]*class="popup-tab is-active"[^>]*role="tab"[^>]*data-tab="company"[^>]*aria-selected="true"[^>]*aria-controls="panelCompany"[^>]*>企业黑名单<\/button>/.test(html),
-    'tabCompany 的 class / role / data-tab / aria-selected / aria-controls / 文案必须完整且逐字为「企业黑名单」');
-  assert.ok(/id="tabJob"[^>]*class="popup-tab"[^>]*role="tab"[^>]*data-tab="job"[^>]*aria-selected="false"[^>]*aria-controls="panelJob"[^>]*>岗位黑名单<\/button>/.test(html),
-    'tabJob 的 class / role / data-tab / aria-selected / aria-controls / 文案必须完整且逐字为「岗位黑名单」');
+  assert.ok(/id="tabJob"[^>]*class="popup-tab is-active"[^>]*role="tab"[^>]*data-tab="job"[^>]*aria-selected="true"[^>]*aria-controls="panelJob"[^>]*>岗位<\/button>/.test(html),
+    'tabJob 应为首项、文案「岗位」');
+  assert.ok(/id="tabCompany"[^>]*class="popup-tab"[^>]*role="tab"[^>]*data-tab="company"[^>]*aria-selected="false"[^>]*aria-controls="panelCompany"[^>]*>公司<\/button>/.test(html),
+    'tabCompany 应为次项、文案「公司」');
   // 两个面板
-  assert.ok(/id="panelCompany"[^>]*class="popup-panel"[^>]*role="tabpanel"[^>]*aria-labelledby="tabCompany"[^>]*data-tab-panel="company"/.test(html),
-    'panelCompany 必须声明 role / aria-labelledby / data-tab-panel');
-  assert.ok(/id="panelJob"[^>]*class="popup-panel"[^>]*role="tabpanel"[^>]*aria-labelledby="tabJob"[^>]*data-tab-panel="job"[^>]*hidden/.test(html),
-    'panelJob 必须声明完整属性且初始 hidden');
+  assert.ok(/id="panelJob"[^>]*class="popup-panel"[^>]*role="tabpanel"[^>]*aria-labelledby="tabJob"[^>]*data-tab-panel="job"/.test(html),
+    'panelJob 必须声明 role / aria-labelledby / data-tab-panel 且初始可见');
+  assert.ok(/id="panelCompany"[^>]*class="popup-panel"[^>]*role="tabpanel"[^>]*aria-labelledby="tabCompany"[^>]*data-tab-panel="company"[^>]*hidden/.test(html),
+    'panelCompany 必须声明完整属性且初始 hidden');
   assert.equal(idCount(html, 'panelJob'), 1, 'panelJob 只能出现一次');
-  // 默认激活企业：panelCompany 不得 hidden。
-  const companyTag = html.match(/<div id="panelCompany"[^>]*>/)[0];
-  assert.ok(!/\shidden/.test(companyTag), 'panelCompany 初始不得 hidden');
+  // 默认激活岗位：panelJob 不得 hidden，panelCompany 初始 hidden。
+  const jobTag = html.match(/<div id="panelJob"[^>]*>/)[0];
+  assert.ok(!/\shidden/.test(jobTag), 'panelJob 初始不得 hidden');
 });
 
 test('双 Tab：CSS 新增规则齐备、[hidden] 守卫存在、list-count 保留', () => {
@@ -537,9 +537,9 @@ test('零越界：核心红线文件能力完好，管理页四 Tab 结构与筛
   ['jkTabCompany', 'jkTabKeyword', 'jkTabJob', 'jkTabBackup',
     'jkPanelCompany', 'jkPanelKeyword', 'jkPanelJob', 'jkPanelBackup']
     .forEach((id) => assert.ok(mgrHtml.includes('id="' + id + '"'), `管理页仍应含 ${id}`));
+  assert.ok(mgrHtml.indexOf('id="jkTabJob"') < mgrHtml.indexOf('id="jkTabCompany"'));
   assert.ok(mgrHtml.indexOf('id="jkTabCompany"') < mgrHtml.indexOf('id="jkTabKeyword"'));
-  assert.ok(mgrHtml.indexOf('id="jkTabKeyword"') < mgrHtml.indexOf('id="jkTabJob"'));
-  assert.ok(mgrHtml.indexOf('id="jkTabJob"') < mgrHtml.indexOf('id="jkTabBackup"'));
+  assert.ok(mgrHtml.indexOf('id="jkTabKeyword"') < mgrHtml.indexOf('id="jkTabBackup"'));
   const mgrJs = read('src/manage/manage.js');
   assert.ok(/function applyFilter\s*\(/.test(mgrJs), '管理页筛选逻辑 applyFilter 必须保留');
   assert.ok(mgrJs.includes('filterBlacklist'), '管理页仍应调用 filterBlacklist');
