@@ -1,4 +1,4 @@
-# BOSS直聘职位过滤助手（MV3 浏览器扩展）
+# 多平台职位过滤清单（MV3 浏览器扩展）
 
 在 BOSS 直聘、智联招聘、猎聘的职位列表页通过 **展示层 DOM 操作** 隐藏低薪职位、已拉黑公司/岗位。
 纯前端 Chrome / Edge Manifest V3 扩展，无后端、无构建步骤。
@@ -64,7 +64,7 @@
 
 1. 打开 Chrome / Edge，地址栏输入 `chrome://extensions`（Edge 为 `edge://extensions`）。
 2. 打开右上角「开发者模式」。
-3. 点击「加载已解压的扩展程序」，选择本目录（`boss-job-filter/`）。
+3. 点击「加载已解压的扩展程序」，选择本目录（`job-filter-list/`）。
 4. 打开目标页面：BOSS 直聘 <https://www.zhipin.com/web/geek/jobs?ka=header-jobs>，或智联招聘 <https://www.zhaopin.com/jobs/?pageMode=recommend&jl=530&sl=25001%2C35000>。
 5. 点击工具栏图标打开 Popup 进行设置。
 
@@ -315,7 +315,7 @@ Popup 已修复「离开平台页残留旧平台」与「跨平台切换闪烁�
 ## 目录结构
 
 ```
-boss-job-filter/
+job-filter-list/
 ├── manifest.json                 # MV3 清单（权限仅 storage；options_ui 指向管理页；content_scripts 覆盖三平台招聘页 + 全域信标）
 ├── assets/                       # README 功能截图（Popup、管理页四 Tab、列表页悬浮按钮）
 ├── icons/                        # 工具栏图标

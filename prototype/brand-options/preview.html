@@ -1,0 +1,96 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="UTF-8"><title>插件品牌方案预览</title>
+<style>
+body{font-family:-apple-system,"PingFang SC",sans-serif;background:#f4f6fb;color:#1f2937;margin:0;padding:30px}
+.wrap{max-width:1050px;margin:0 auto}
+h1{font-size:22px}
+.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:18px;margin-top:20px}
+.card{background:#fff;border:1px solid #e5e7eb;border-radius:14px;padding:20px;display:flex;gap:18px;align-items:center}
+.card img{width:96px;height:96px;border-radius:16px;box-shadow:0 4px 14px rgba(0,0,0,.1)}
+.meta h2{margin:0 0 6px;font-size:17px}
+.meta .en{color:#6b7280;font-size:12px;margin:0 0 8px}
+.meta p{font-size:12.5px;color:#4b5563;margin:4px 0}
+.code{background:#f3f4f6;border-radius:8px;padding:8px 10px;font-family:ui-monospace,Menlo,monospace;font-size:11px;color:#374151;margin-top:8px}
+.small{display:flex;gap:10px;align-items:center;margin-top:10px}
+.small img{width:32px;height:32px;border-radius:7px}
+.small img.s16{width:16px;height:16px;border-radius:4px}
+</style></head><body><div class="wrap">
+<h1>多平台插件 · 品牌方案预览（8 选 1，E/F/G/H 为新增三色圆点+漏斗方案）</h1>
+<p style="color:#6b7280;font-size:13px">当前：名称「BOSS直聘职位过滤助手」、目录 boss-job-filter、蓝色单平台图标。以下方案均按「已支持 BOSS / 智联 / 猎聘 三平台」设计。</p>
+<div class="grid">
+  <div class="card"><img src="A-128.png"><div class="meta">
+    <h2>A · 三色环 + 漏斗</h2><p class="en">JobFilter Multi · 职位过滤助手</p>
+    <p>名称：多平台职位过滤助手</p><p>短名：职位过滤助手</p>
+    <p>目录：job-filter-multi</p>
+    <p>描述：在 BOSS 直聘、智联招聘、猎聘的职位列表页，通过展示层过滤低薪职位并屏蔽公司/岗位；三平台数据隔离，不拦截网络请求。</p>
+    <p>图标：绿/蓝/橙三段环代表三平台，中间白色漏斗代表过滤。</p>
+    <div class="code">manifest: name / short_name / description / action.default_title</div>
+    <div class="small"><img src="A-48.png"><img src="A-16.png" class="s16"> 工具栏预览</div>
+  </div></div>
+  <div class="card"><img src="B-128.png"><div class="meta">
+    <h2>B · 三色叠卡 + 对勾</h2><p class="en">OfferGuard · 职位屏蔽管家</p>
+    <p>名称：多平台职位屏蔽助手</p><p>短名：职位屏蔽助手</p>
+    <p>目录：job-blocker-multi</p>
+    <p>描述：支持 BOSS 直聘、智联招聘与猎聘的职位屏蔽管理：按薪资门槛过滤、按公司/岗位/关键词屏蔽，各平台数据独立隔离。</p>
+    <p>图标：三层叠卡（绿蓝橙）代表三平台，白色对勾代表已清理/已屏蔽。</p>
+    <div class="code">深色底 + 三色叠卡</div>
+    <div class="small"><img src="B-48.png"><img src="B-16.png" class="s16"> 工具栏预览</div>
+  </div></div>
+  <div class="card"><img src="C-128.png"><div class="meta">
+    <h2>C · 盾牌 + 漏斗</h2><p class="en">Job Shield · 职位过滤盾</p>
+    <p>名称：多平台职位过滤盾</p><p>短名：职位过滤盾</p>
+    <p>目录：job-filter-shield</p>
+    <p>描述：为 BOSS 直聘、智联招聘、猎聘提供本地展示层职位过滤：隐藏低薪与已屏蔽职位，三平台数据互不影响，不联网、不调用官方接口。</p>
+    <p>图标：蓝底白盾牌 + 蓝色漏斗，强调"防护/过滤"的专业感（中性不绑定单平台色）。</p>
+    <div class="code">蓝白盾牌，通用性强</div>
+    <div class="small"><img src="C-48.png"><img src="C-16.png" class="s16"> 工具栏预览</div>
+  </div></div>
+  <div class="card"><img src="D-128.png"><div class="meta">
+    <h2>D · 三色圆点列表</h2><p class="en">MultiJob Filter · 多平台清单</p>
+    <p>名称：多平台职位过滤清单</p><p>短名：职位过滤清单</p>
+    <p>目录：job-filter-list</p>
+    <p>描述：在 BOSS / 智联 / 猎聘 招聘列表中按规则隐藏职位并维护各平台独立的黑名单，全程本地展示层操作。</p>
+    <p>图标：浅底 + 绿蓝橙三个圆点与列表横线，直观表达"多平台清单管理"。</p>
+    <div class="code">浅色极简，辨识度高</div>
+    <div class="small"><img src="D-48.png"><img src="D-16.png" class="s16"> 工具栏预览</div>
+  </div></div>
+
+  <div class="card"><img src="E-128.png"><div class="meta">
+    <h2>E · 三色圆点落入漏斗</h2><p class="en">DotFunnel · 三平台筛选</p>
+    <p>名称：多平台职位过滤助手</p><p>短名：职位过滤助手</p>
+    <p>目录：job-filter-multi</p>
+    <p>描述：在 BOSS 直聘、智联招聘、猎聘的职位列表页，通过展示层过滤低薪职位并屏蔽公司/岗位；三平台数据隔离，不拦截网络请求。</p>
+    <p>图标：白底，绿蓝橙三色圆点从上方落入深灰漏斗，最贴合"三色圆点 + 漏斗"。</p>
+    <div class="small"><img src="E-48.png"><img src="E-16.png" class="s16"> 工具栏预览</div>
+  </div></div>
+  <div class="card"><img src="F-128.png"><div class="meta">
+    <h2>F · 白色漏斗 + 筛出三色点</h2><p class="en">Filtered Dots · 过滤结果</p>
+    <p>名称：多平台职位过滤助手</p><p>短名：职位过滤助手</p>
+    <p>目录：job-filter-multi</p>
+    <p>描述：支持 BOSS / 智联 / 猎聘 的展示层职位过滤，按薪资与公司/岗位/关键词隐藏职位，平台数据独立隔离。</p>
+    <p>图标：深色底白色漏斗轮廓，底部筛出绿蓝橙三色圆点，表达"过滤后留下三平台"。</p>
+    <div class="small"><img src="F-48.png"><img src="F-16.png" class="s16"> 工具栏预览</div>
+  </div></div>
+  <div class="card"><img src="G-128.png"><div class="meta">
+    <h2>G · 三角圆点 + 过滤线</h2><p class="en">Triad Filter · 三色阵列</p>
+    <p>名称：三平台职位过滤助手</p><p>短名：职位过滤助手</p>
+    <p>目录：job-filter-triad</p>
+    <p>描述：为 BOSS 直聘、智联招聘、猎聘提供本地职位过滤：三色圆点阵列代表三平台，底部过滤线代表规则筛选。</p>
+    <p>图标：三个圆点排成漏斗状三角形，下方一条过滤横线，极简几何。</p>
+    <div class="small"><img src="G-48.png"><img src="G-16.png" class="s16"> 工具栏预览</div>
+  </div></div>
+  <div class="card"><img src="H-128.png"><div class="meta">
+    <h2>H · 漏斗含三色点 + 对勾</h2><p class="en">Clean Filter · 过滤完成</p>
+    <p>名称：多平台职位过滤助手</p><p>短名：职位过滤助手</p>
+    <p>目录：job-filter-multi</p>
+    <p>描述：在 BOSS / 智联 / 猎聘 招聘页本地隐藏低薪与已屏蔽职位；三平台黑名单独立，不联网、不调用官方接口。</p>
+    <p>图标：蓝色漏斗内嵌三色圆点，下方绿色对勾表示"筛选完成/已清理"。</p>
+    <div class="small"><img src="H-48.png"><img src="H-16.png" class="s16"> 工具栏预览</div>
+  </div></div>
+</div>
+<h2 style="margin-top:28px;font-size:17px">请确认</h2>
+<ol style="font-size:13px;color:#374151;line-height:1.9">
+<li>选择图标方案（A / B / C / D / E / F / G / H）</li>
+<li>名称/短名/目录名是否采用所选方案里的建议，还是想自定义？</li>
+<li>描述文案是否需要调整措辞？</li>
+</ol>
+</div></body></html>

@@ -1,13 +1,13 @@
 {
   "manifest_version": 3,
-  "name": "BOSS直聘职位过滤助手",
-  "short_name": "职位过滤助手",
+  "name": "多平台职位过滤清单",
+  "short_name": "职位过滤清单",
   "version": "1.0.0",
-  "description": "在 BOSS 直聘职位列表页通过展示层 DOM 过滤低薪职位、屏蔽公司与岗位，不拦截或篡改任何网络请求。",
+  "description": "在 BOSS 直聘、智联招聘、猎聘的招聘列表中按规则隐藏职位，并维护各平台独立的黑名单；全程本地展示层操作，不联网、不调用官方接口。",
   "permissions": ["storage"],
   "action": {
     "default_popup": "src/popup/popup.html",
-    "default_title": "BOSS直聘职位过滤助手",
+    "default_title": "多平台职位过滤清单",
     "default_icon": {
       "16": "icons/icon16.png",
       "48": "icons/icon48.png",
