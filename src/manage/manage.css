@@ -835,8 +835,21 @@ body {
   background: var(--jk-primary-soft);
 }
 
-/* 备份模块激活时隐藏平台子导航（备份是平级一级模块，不隶属平台） */
-body[data-module="backup"] .jk-platform-layout { display: none; }
+/* 备份模块激活时：仅隐藏左侧平台列表与右侧黑名单内容区，
+   保留外层布局容器，使内部的 #jkPanelBackup 得以通栏显示（此前整块 display:none 导致备份页空白）。 */
+body[data-module="backup"] .jk-platform-layout {
+  display: block;
+  margin-bottom: 0;
+}
+body[data-module="backup"] .jk-platform-list { display: none; }
+/* #jkRows（含备份面板）嵌在 .jk-platform-content 内，不能整体隐藏，
+   只隐藏其标题与 Tab，并去掉内容框的装饰，让备份面板通栏显示。 */
+body[data-module="backup"] .jk-platform-content {
+  border: 0;
+  padding: 0;
+  background: transparent;
+}
+body[data-module="backup"] .jk-platform-content > .jk-section-head { display: none; }
 
 .jk-subnav-label {
   margin-right: 6px;

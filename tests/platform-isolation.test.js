@@ -505,3 +505,17 @@ test('平台管理页只有一套黑名单导航，无重复子项按钮', () =>
   // 平台条数为 JS 填充的真实数据，不写死
   assert.ok(!/公司 \d+ · 岗位 \d+</.test(html), '左侧平台不应写死条数');
 });
+
+test('备份模块：备份面板真实可见，不被布局隐藏规则误藏', () => {
+  const css = read('src/manage/manage.css');
+  const html = read('src/manage/manage.html');
+  // 备份面板位于 .jk-platform-content 内，不能整体隐藏该容器
+  assert.ok(!/body\[data-module="backup"\] \.jk-platform-content \{ display: none/.test(css),
+    '不能整体隐藏 jk-platform-content，否则其中的备份面板会空白');
+  assert.ok(css.includes('body[data-module="backup"] .jk-platform-list { display: none; }'),
+    '只隐藏左侧平台列表');
+  assert.ok(css.includes('body[data-module="backup"] .jk-platform-content > .jk-section-head { display: none; }'),
+    '只隐藏平台内容标题');
+  assert.ok(html.includes('id="jkPanelBackup"') && html.includes('id="jkExportCompanies"'),
+    '备份面板与导出按钮应存在');
+});
