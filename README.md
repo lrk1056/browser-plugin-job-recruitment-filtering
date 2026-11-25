@@ -14,7 +14,7 @@
 
 ### 平台数据隔离
 
-- **Popup**：在 BOSS 页面打开只显示 BOSS 的记录，在智联页面打开只显示智联的记录；头部有平台徽标。平台由轻量信标脚本（注入两个主域的全部页面）把当前 URL 写入 `chrome.storage.local`，Popup 读取后按「URL 包含一级主域名 `zhipin.com` / `zhaopin.com`」判定，无需 `tabs` 权限、不读取 `tab.url`。
+- **Popup**：在 BOSS 页面打开只显示 BOSS 的记录，在智联页面打开只显示智联的记录；头部有平台徽标。平台探测走当前活动标签页的**单一消息通道**：招聘页由 `content.js` 的 `BOSS_FILTER_STATS` 响应搭载 hostname；非招聘页由轻量信标脚本（注入两个主域的全部页面）应答 `BOSS_FILTER_PROBE` 回报当前 URL。Popup 按「URL 包含一级主域名 `zhipin.com` / `zhaopin.com`」判定，无需 `tabs` 权限、不读取 `tab.url`，也不依赖共享 storage 状态（避免离开平台页后残留旧平台）。
 - **管理页**：标题栏用「BOSS直聘 / 智联招聘」分段控件切换平台，原有 4 个内容 Tab（公司 / 关键词 / 岗位 / 备份）不变；切换平台只换数据，不换操作入口。
 - **跳转联动**：Popup 点「打开管理页」会带上 `?platform=boss|zhaopin&tab=company|job`，管理页自动落到对应平台标签；单独打开管理页则记住上次使用的平台。
 - **主题色区分**：Popup 与管理页的主题色随当前平台自动切换——BOSS 为**绿白色系**、智联为**蓝白色系**；头部渐变、主按钮、强调边框、浅色信息态与页面底色统一联动，加深平台区分。
@@ -326,18 +326,20 @@ boss-job-filter/
 │   │   └── storage.js            # chrome.storage 封装：按平台分桶（boss/zhaopin）+ v1 迁移 + 老 API 兼容（UMD）
 │   ├── content/
 │   │   ├── content.js            # 招聘页路径判定 + 卡片识别、过滤（黑名单→关键字→薪资）、悬浮按钮、MutationObserver
-│   │   ├── platform-beacon.js    # 轻量信标：注入两平台全域页面，把 URL 写入 storage 供 Popup 判平台（不操作 DOM）
+│   │   ├── platform-beacon.js    # 轻量信标：注入两平台全域页面，消息应答 BOSS_FILTER_PROBE 回报当前 URL（不写 storage、不操作 DOM）
 │   │   └── content.css           # 作用域化的悬浮按钮与隐藏样式
 │   ├── popup/
-│   │   ├── popup.html            # Popup 结构（含企业/岗位黑名单双 Tab、管理页入口；平台徽标 + 企业黑名单只展示）
-│   │   ├── popup.js              # Popup 交互（含双 Tab 切换、按平台展示黑名单、平台徽标、跳转带平台参数、关键字与命中统计）
-│   │   └── popup.css             # Popup 样式（含平台徽标）
+│   │   ├── popup.html            # Popup 结构（含企业/岗位黑名单双 Tab、管理页入口；平台徽标 + 默认引导页）
+│   │   ├── popup.js              # Popup 交互（含双 Tab 切换、单一消息探测 + 序号守卫 + 幂等渲染 + tab 切换监听、按平台展示黑名单与主题、跳转带平台参数）
+│   │   └── popup.css             # Popup 样式（平台主题变量、默认引导页）
 │   └── manage/
 │       ├── manage.html           # 独立黑名单管理页（顶部平台分段 + 四 Tab：公司 / 关键字 / 岗位 / 备份）
 │       ├── manage.js             # 管理页交互（按平台读写数据、URL 参数跳转、记住上次平台、每 Tab 自管状态）
 │       └── manage.css            # 管理页平台分段、Tab、关键字 chips、分页与大屏表格样式
 ├── tests/
-│   └── platform-isolation.test.js # 平台隔离专项回归（迁移 / 分桶 / 设置 / 跳转契约）
+│   ├── platform-isolation.test.js # 平台隔离专项回归（迁移 / 分桶 / 主题 / 跳转 / 路由切换契约）
+│   ├── route-switch.harness.js    # 路由切换运行时验证用 DOM/chrome shim
+│   └── verify-route-switch.manual.js # 运行时验证脚本（重置默认页 / 防闪烁 / 竞态 / 信标降级）
 ├── prototype/
 │   └── platform-isolation.html   # 方案选择原型（管理页 3 布局 + Popup 效果，静态可交互）
 └── README.md
@@ -350,6 +352,7 @@ boss-job-filter/
   manifest、Popup 与管理页均按 `font → salary → fields → blacklist → storage → 业务脚本` 的顺序加载，无 import 路径问题。
 - **健壮的 DOM 识别**：卡片根节点、薪资、标题、公司、地点、jobId 均使用多重选择器回退；
   最坏情况下从薪资节点/详情链接向上遍历寻找卡片容器。
+- **Popup 平台探测（单一通道 + 防闪烁）**：Popup 只向当前活动标签页发一条 `BOSS_FILTER_STATS`：招聘页的 `content.js` 用响应搭载 hostname；无响应时顺序降级向轻量信标发 `BOSS_FILTER_PROBE` 取当前页 URL；两者都无响应则重置默认页。每轮探测有 `detectSeq` 序号守卫，标签页切换后的过期响应一律丢弃；`renderPlatformBadge` 幂等渲染，同一平台态不重复写 DOM；并监听 `tabs.onActivated` / `tabs.onUpdated` 在 Popup 打开期间跟随当前 URL。全程不读 `tab.url`、不写共享平台状态，权限仍仅 `storage`。详见「Popup 路由切换验证」。
 - **响应式更新**：`MutationObserver` 挂在 `documentElement` 上观察节点增删（`childList + subtree`，不监听文本变化），
   覆盖滚动加载、翻页、筛选切换及站内路由造成的 DOM 整体替换；`chrome.storage.onChanged` + `chrome.tabs.sendMessage` 双通道保证 Popup 修改后即时生效
   （扩展页面给内容脚本发消息必须用 `tabs.sendMessage`，`runtime.sendMessage` 到不了内容脚本；两者只读 `tab.id`，无需 tabs 权限）。
