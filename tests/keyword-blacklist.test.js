@@ -946,15 +946,16 @@ test('F2：两页面脚本顺序 font → salary → fields → blacklist → st
 });
 
 
-test('F4：README 四 Tab / 关键词规则 / 备份边界 / 风控 PUA 字段拆分说明齐备', () => {
+test('F4：README 两级管理结构 / 关键词规则 / 备份边界 / 风控 PUA 字段拆分说明齐备', () => {
   const r = read('README.md');
-  assert.ok(r.includes('管理页采用**四 Tab 结构**'));
-  assert.ok(r.includes('**公司黑名单** / **岗位名称关键字黑名单** / **岗位黑名单** / **备份与恢复**'));
+  assert.ok(r.includes('管理页不是四个平铺 Tab，而是两级结构'));
+  assert.ok(r.includes('**岗位 / 公司 / 岗位关键字**'));
   assert.ok(r.includes('只要包含任一关键词即自动过滤'));
   assert.ok(r.includes('默认关键词为 **外包、外派、培训、出差**'));
   assert.ok(r.includes('标签 chips + 命中统计'));
-  assert.ok(r.includes('**岗位名称关键字黑名单不随备份导出**'));
-  assert.ok(r.includes('即使导入文件里含 `keywords` 也会被忽略'));
+  assert.ok(r.includes('一键备份会带上关键字'));
+  assert.ok(r.includes('也包括岗位关键字'));
+  assert.equal(r.includes('不随备份导出'), false, '关键词现在随一键备份导出，不得保留旧说明');
   ['风控与边界说明', '拦截、伪造或重放任何网络请求', 'PUA', '薪资 PUA 字体解码',
     '字段拆分纯函数', '删除键始终使用存储原值'].forEach((needle) => {
     assert.ok(r.includes(needle), `README 应保留：${needle}`);
@@ -1001,10 +1002,11 @@ test('G2：#133/#171/#228——Popup 公司操作入口移除后，公司数据�
   assert.ok(mgrJs.includes('storageApi.clearCompanies'));
 });
 
-test('G3：#137/#135——README 三 Tab→四 Tab 是需求正当变更；mtime 断言假设已失效，改用内容特征证明零回退', () => {
+test('G3：#137/#135——README 已同步当前两级管理结构；用内容特征证明零回退', () => {
   const r = read('README.md');
-  assert.equal(r.includes('管理页采用**三 Tab 结构**'), false, '需求明确要求四 Tab');
-  assert.ok(r.includes('管理页采用**四 Tab 结构**'));
+  assert.equal(r.includes('管理页采用**四 Tab 结构**'), false, '当前管理页不是一个平铺四 Tab');
+  assert.ok(r.includes('管理页不是四个平铺 Tab，而是两级结构'));
+  assert.ok(r.includes('**岗位 / 公司 / 岗位关键字**'));
   // mtime 断言在本轮不再成立：需求明确要求改 core/blacklist.js、core/storage.js、
   // content.js、manage.*、popup.*，因此以内容特征替代时间戳代理断言。
   ['src/core/blacklist.js', 'src/core/storage.js', 'src/content/content.js',

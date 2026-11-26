@@ -713,22 +713,23 @@ test('零越界：manifest 权限严格 ["storage"]，无 background / host / op
   });
 });
 
-test('零越界：README 三处 popup 描述已同步，管理页四 Tab 段落/风控/PUA/字段拆分保留', () => {
+test('零越界：README 三处 popup 描述已同步，管理页两级结构与风控/PUA/字段拆分保留', () => {
   const r = read('README.md');
   // 三处 popup 描述：正文筛选说明、目录结构两行。
   assert.ok(r.includes('Popup 已移除「黑名单筛选」区'), 'README 应说明 Popup 已移除筛选区');
   assert.ok(r.includes('岗位、公司、关键字三个黑名单改为通过 Tab 切换查看'), 'README 应说明三 Tab 切换');
   assert.ok(/popup\.html\s+# Popup 结构（含岗位\/公司\/关键字三个 Tab/.test(r), '目录结构 popup.html 描述应同步三 Tab');
   assert.ok(/popup\.js\s+# Popup 交互（含三 Tab 切换/.test(r), '目录结构 popup.js 描述应同步三 Tab');
-  // QA 独立复核：三 Tab → 四 Tab 是本轮需求明确要求的正当变更，旧的「三 Tab 段落保留」
-  // 断言已失效；改为验证四 Tab 描述、新增关键词规则与备份边界均已同步。
-  ['管理页采用**四 Tab 结构**',
-    '**公司黑名单** / **岗位名称关键字黑名单** / **岗位黑名单** / **备份与恢复**',
+  // 管理页当前是「平台管理 / 备份与恢复」两级结构，平台下只有岗位 / 公司 /
+  // 岗位关键字三个子 Tab；README 必须按现状描述，不能保留旧的平铺四 Tab 说明。
+  ['管理页不是四个平铺 Tab，而是两级结构',
+    '**岗位 / 公司 / 岗位关键字**',
     '每个 Tab 状态自管', 'tabState',
     '只要包含任一关键词即自动过滤', '默认关键词为 **外包、外派、培训、出差**',
-    '**岗位名称关键字黑名单不随备份导出**'].forEach((needle) => {
+    '一键备份会带上关键字'].forEach((needle) => {
     assert.ok(r.includes(needle), `README 应同步：${needle}`);
   });
+  assert.equal(r.includes('不随备份导出'), false, '关键词现在随一键备份导出');
   // 风控边界、PUA、字段拆分说明保留。
   ['风控与边界说明', '拦截、伪造或重放任何网络请求', 'PUA', '薪资 PUA 字体解码',
     '字段拆分纯函数', '删除键始终使用存储原值'].forEach((needle) => {
