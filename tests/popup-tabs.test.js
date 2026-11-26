@@ -386,7 +386,7 @@ const PUA_SALARY = pua(1) + pua(5) + '-' + pua(2) + pua(5) + 'K';
 function sampleData() {
   return {
     settings: { version: 1, minSalaryK: 20, enabled: true },
-    keywords: ['外包', '外派', '培训'],
+    keywords: ['外包', '外派', '培训', '出差'],
     companies: [
       { name: '字节跳动', reason: 'manual', createdAt: '2020-01-01T00:00:00.000Z' },
       { name: '<img src=x onerror=alert(1)>', reason: 'manual', createdAt: '2020-01-02T00:00:00.000Z' }
@@ -474,8 +474,8 @@ test('运行时：关键字 Tab 展示计数与标签；两个管理页入口都
   const env = setupPopup(sampleData());
   await flush();
 
-  assert.equal(env.el('keywordCount').textContent, '3', '关键字计数应等于标签数量');
-  assert.equal((env.el('keywordTags').innerHTML.match(/class="keyword-tag"/g) || []).length, 3);
+  assert.equal(env.el('keywordCount').textContent, '4', '关键字计数应等于标签数量');
+  assert.equal((env.el('keywordTags').innerHTML.match(/class="keyword-tag"/g) || []).length, 4);
   assert.ok(env.el('keywordTags').innerHTML.includes('外包'), '关键字标签应正常展示');
   assert.equal(env.el('keywordHitStats').textContent, '关键词命中 0 条', '关键字 Tab 内保留命中统计');
 
@@ -725,7 +725,7 @@ test('零越界：README 三处 popup 描述已同步，管理页四 Tab 段落/
   ['管理页采用**四 Tab 结构**',
     '**公司黑名单** / **岗位名称关键字黑名单** / **岗位黑名单** / **备份与恢复**',
     '每个 Tab 状态自管', 'tabState',
-    '只要包含任一关键词即自动过滤', '默认关键词为 **外包、外派、培训**',
+    '只要包含任一关键词即自动过滤', '默认关键词为 **外包、外派、培训、出差**',
     '**岗位名称关键字黑名单不随备份导出**'].forEach((needle) => {
     assert.ok(r.includes(needle), `README 应同步：${needle}`);
   });

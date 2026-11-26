@@ -34,6 +34,10 @@
 
   var STORAGE_KEY = 'bossFilterData';
   var DEFAULT_SETTINGS = { minSalaryK: 5, enabled: true };
+  // 岗位关键字默认值版本：v2 在旧默认词「外包 / 外派 / 培训」后追加「出差」。
+  // 只迁移仍包含全部旧默认词、且尚未出现「出差」的列表；用户清空或自定义的列表不补。
+  var KEYWORD_DEFAULTS_VERSION = 2;
+  var LEGACY_DEFAULT_TITLE_KEYWORDS = ['外包', '外派', '培训'];
 
   // 优先复用全局核心模块；Node 单测环境下退化为 require。
   var blacklistApi = null;
@@ -140,13 +144,20 @@
    * @param {string} platform 平台
    * @returns {{companies: Array, jobs: Array, keywords: Array<string>}} 规范化桶
    */
-  function normalizeBucket(raw, platform) {
+  function normalizeBucket(raw, platform, migrateKeywordDefaults) {
     var data = raw && typeof raw === 'object' ? raw : {};
     var keywords;
     if (Array.isArray(data.keywords)) {
       keywords = blacklistApi.sanitizeKeywords(data.keywords);
     } else {
       keywords = blacklistApi.sanitizeKeywords(blacklistApi.DEFAULT_TITLE_KEYWORDS);
+    }
+    if (migrateKeywordDefaults &&
+        keywords.indexOf('出差') === -1 &&
+        LEGACY_DEFAULT_TITLE_KEYWORDS.every(function (word) {
+          return keywords.indexOf(word) !== -1;
+        })) {
+      keywords = blacklistApi.sanitizeKeywords(keywords.concat(['出差']));
     }
     return {
       companies: tagPlatform(blacklistApi.sanitizeCompanyList(data.companies), platform),
@@ -169,15 +180,21 @@
     var buckets = {};
     var rawSettings = data.platformSettings && typeof data.platformSettings === 'object'
       ? data.platformSettings : {};
+    var migrateKeywordDefaults = (Number(data.keywordDefaultsVersion) || 0) < KEYWORD_DEFAULTS_VERSION;
     SUPPORTED.forEach(function (key) {
       settingsMap[key] = normalizePlatformSettings(rawSettings[key]);
-      buckets[key] = normalizeBucket(data.platforms && data.platforms[key], key);
+      buckets[key] = normalizeBucket(
+        data.platforms && data.platforms[key],
+        key,
+        migrateKeywordDefaults
+      );
     });
     return {
       settings: { platforms: settingsMap },
       platformSettings: settingsMap,
       platforms: buckets,
-      lastPlatform: normalizePlatform(data.lastPlatform || DEFAULT_PLATFORM)
+      lastPlatform: normalizePlatform(data.lastPlatform || DEFAULT_PLATFORM),
+      keywordDefaultsVersion: KEYWORD_DEFAULTS_VERSION
     };
   }
 

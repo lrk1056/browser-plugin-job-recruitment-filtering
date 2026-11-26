@@ -369,7 +369,7 @@ test('智联招聘：识别卡片、拆字段，并按原顺序套用黑名单/�
     settings: { version: 1, minSalaryK: 20, enabled: true },
     companies: [{ name: '启明软件', reason: 'manual', createdAt: '2026-11-20T00:00:00.000Z' }],
     jobs: [],
-    keywords: ['外包', '外派', '培训']
+    keywords: ['外包', '外派', '培训', '出差']
   };
   const kept = makeZhaopinCard({
     title: 'Java开发工程师', salary: '25-40K', company: '星海科技', location: '北京·海淀区', jobId: 'zl-1'

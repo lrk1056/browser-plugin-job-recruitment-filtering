@@ -39,12 +39,12 @@ const idCount = (html, id) => (html.match(new RegExp('id="' + id + '"', 'g')) ||
 // A. 关键词纯函数
 // =====================================================================
 
-test('A1：DEFAULT_TITLE_KEYWORDS 为冻结的 [外包, 外派, 培训]', () => {
-  assert.deepEqual(blacklistApi.DEFAULT_TITLE_KEYWORDS, ['外包', '外派', '培训']);
+test('A1：DEFAULT_TITLE_KEYWORDS 为冻结的 [外包, 外派, 培训, 出差]', () => {
+  assert.deepEqual(blacklistApi.DEFAULT_TITLE_KEYWORDS, ['外包', '外派', '培训', '出差']);
   assert.equal(Object.isFrozen(blacklistApi.DEFAULT_TITLE_KEYWORDS), true, '默认关键词必须冻结');
   assert.throws(() => { blacklistApi.DEFAULT_TITLE_KEYWORDS.push('污染'); }, TypeError,
     '冻结数组被写入应抛错（严格模式）');
-  assert.deepEqual(blacklistApi.DEFAULT_TITLE_KEYWORDS, ['外包', '外派', '培训'], '写入后默认值不得变化');
+  assert.deepEqual(blacklistApi.DEFAULT_TITLE_KEYWORDS, ['外包', '外派', '培训', '出差'], '写入后默认值不得变化');
 });
 
 test('A2：sanitizeKeywords 去空 / trim / 忽略大小写与空白去重 / 脏值返回 []', () => {
@@ -60,11 +60,13 @@ test('A2：sanitizeKeywords 去空 / trim / 忽略大小写与空白去重 / 脏
   });
   const copy = blacklistApi.sanitizeKeywords(blacklistApi.DEFAULT_TITLE_KEYWORDS);
   copy.push('新增');
-  assert.deepEqual(blacklistApi.DEFAULT_TITLE_KEYWORDS, ['外包', '外派', '培训'],
+  assert.deepEqual(blacklistApi.DEFAULT_TITLE_KEYWORDS, ['外包', '外派', '培训', '出差'],
     'sanitizeKeywords 必须返回独立副本，不得污染默认常量');
 });
 
 test('A3：containsAnyKeyword 返回命中原词 / 忽略大小写与空白 / 空值安全 / 多命中取最先', () => {
+  assert.equal(blacklistApi.containsAnyKeyword('需长期出差的Java岗位', blacklistApi.DEFAULT_TITLE_KEYWORDS), '出差',
+    '默认关键词应包含并命中「出差」');
   assert.equal(blacklistApi.containsAnyKeyword('Java外包开发', ['外包', '培训']), '外包');
   assert.equal(blacklistApi.containsAnyKeyword('java outsource 工程师', ['OUTSOURCE']), 'OUTSOURCE',
     '大小写应被忽略，返回关键词原词');
@@ -118,20 +120,20 @@ function installChromeStorage(initialRaw) {
 test('B1：createDefaultData 返回默认副本，两次调用不共享引用', () => {
   const a = realStorage.createDefaultData();
   const b = realStorage.createDefaultData();
-  assert.deepEqual(a.keywords, ['外包', '外派', '培训']);
+  assert.deepEqual(a.keywords, ['外包', '外派', '培训', '出差']);
   assert.notEqual(a.keywords, b.keywords, '两次调用必须给出不同数组引用');
   a.keywords.push('污染');
-  assert.deepEqual(b.keywords, ['外包', '外派', '培训']);
+  assert.deepEqual(b.keywords, ['外包', '外派', '培训', '出差']);
   assert.deepEqual(realStorage.DEFAULT_SETTINGS, { minSalaryK: 5, enabled: true });
   assert.deepEqual(a.companies, []);
   assert.deepEqual(a.jobs, []);
 });
 
 test('B2：normalizeData 升级兼容——脏值补默认，数组（含 []）绝不回填', () => {
-  ['外包', '外派', '培训'].forEach(() => {}); // 保持断言文案清晰
+  ['外包', '外派', '培训', '出差'].forEach(() => {}); // 保持断言文案清晰
   const withKeywords = (v) => ({ platforms: { boss: { keywords: v, companies: [], jobs: [] } } });
   [undefined, null, {}, withKeywords('bad'), withKeywords(123), withKeywords({})].forEach((raw) => {
-    assert.deepEqual(realStorage.normalizeData(raw).keywords, ['外包', '外派', '培训'],
+    assert.deepEqual(realStorage.normalizeData(raw).keywords, ['外包', '外派', '培训', '出差'],
       'undefined / 非数组脏值应补默认副本');
   });
   assert.deepEqual(realStorage.normalizeData(withKeywords([])).keywords, [],
@@ -141,34 +143,61 @@ test('B2：normalizeData 升级兼容——脏值补默认，数组（含 []）�
   const second = realStorage.normalizeData({}).keywords;
   assert.notEqual(first, second, '两次补默认必须是独立副本');
   first.push('污染');
-  assert.deepEqual(blacklistApi.DEFAULT_TITLE_KEYWORDS, ['外包', '外派', '培训'],
+  assert.deepEqual(blacklistApi.DEFAULT_TITLE_KEYWORDS, ['外包', '外派', '培训', '出差'],
     '补默认不得污染冻结常量');
 });
 
 test('B3：5 个关键词 API 真跑——去重 / 空词抛错 / 忽略大小写删除 / 清空不回填 / 恢复默认', async () => {
+  for (const platform of ['boss', 'zhaopin', 'liepin']) {
+    installChromeStorage({});
+    assert.deepEqual(await realStorage.getKeywords(platform), ['外包', '外派', '培训', '出差'],
+      `${platform} 老数据无 keywords 字段时读取应补默认`);
+  }
   installChromeStorage({});
-  assert.deepEqual(await realStorage.getKeywords(), ['外包', '外派', '培训'],
-    '老数据无 keywords 字段时读取应补默认');
 
-  assert.deepEqual(await realStorage.addKeyword('  测试  '), ['外包', '外派', '培训', '测试']);
-  assert.deepEqual(await realStorage.addKeyword('测试'), ['外包', '外派', '培训', '测试'],
+  assert.deepEqual(await realStorage.addKeyword('  测试  '), ['外包', '外派', '培训', '出差', '测试']);
+  assert.deepEqual(await realStorage.addKeyword('测试'), ['外包', '外派', '培训', '出差', '测试'],
     '重复词应被忽略');
-  assert.deepEqual(await realStorage.addKeyword('INTERN'), ['外包', '外派', '培训', '测试', 'INTERN']);
-  assert.deepEqual(await realStorage.addKeyword(' intern '), ['外包', '外派', '培训', '测试', 'INTERN'],
+  assert.deepEqual(await realStorage.addKeyword('INTERN'), ['外包', '外派', '培训', '出差', '测试', 'INTERN']);
+  assert.deepEqual(await realStorage.addKeyword(' intern '), ['外包', '外派', '培训', '出差', '测试', 'INTERN'],
     '添加去重应忽略大小写与空白');
   await assert.rejects(() => realStorage.addKeyword('   '), /关键词不能为空/);
   await assert.rejects(() => realStorage.addKeyword(null), /关键词不能为空/);
 
-  assert.deepEqual(await realStorage.removeKeyword(' 外 派 '), ['外包', '培训', '测试', 'INTERN'],
+  assert.deepEqual(await realStorage.removeKeyword(' 外 派 '), ['外包', '培训', '出差', '测试', 'INTERN'],
     '删除应忽略空白与大小写');
-  assert.deepEqual(await realStorage.removeKeyword('intern'), ['外包', '培训', '测试']);
+  assert.deepEqual(await realStorage.removeKeyword('intern'), ['外包', '培训', '出差', '测试']);
 
   assert.deepEqual(await realStorage.clearKeywords(), []);
   assert.deepEqual(await realStorage.getAllData().then((d) => d.keywords), [],
     '清空后再次读取必须仍是 []（升级兼容不能把空数组回填默认）');
 
-  assert.deepEqual(await realStorage.resetKeywords(), ['外包', '外派', '培训']);
-  assert.deepEqual(await realStorage.getAllData().then((d) => d.keywords), ['外包', '外派', '培训']);
+  assert.deepEqual(await realStorage.resetKeywords(), ['外包', '外派', '培训', '出差']);
+  assert.deepEqual(await realStorage.getAllData().then((d) => d.keywords), ['外包', '外派', '培训', '出差']);
+});
+
+test('B4：旧默认关键词迁移——仅对仍含全部旧默认词的列表追加「出差」，且移除后不回填', async () => {
+  const area = installChromeStorage({
+    bossFilterData: {
+      platforms: {
+        boss: { companies: [], jobs: [], keywords: ['外包', '外派', '培训'] },
+        zhaopin: { companies: [], jobs: [], keywords: [] },
+        liepin: { companies: [], jobs: [], keywords: ['外包', '培训'] }
+      }
+    }
+  });
+
+  assert.deepEqual(await realStorage.getKeywords('boss'), ['外包', '外派', '培训', '出差'],
+    '旧默认列表应追加「出差」');
+  assert.deepEqual(await realStorage.getKeywords('zhaopin'), [],
+    '用户主动清空的列表不补默认');
+  assert.deepEqual(await realStorage.getKeywords('liepin'), ['外包', '培训'],
+    '自定义列表不补默认');
+
+  assert.deepEqual(await realStorage.removeKeyword('出差', 'boss'), ['外包', '外派', '培训']);
+  assert.equal(area._raw.bossFilterData.keywordDefaultsVersion, 2, '写回时应记录迁移版本');
+  assert.deepEqual(await realStorage.getKeywords('boss'), ['外包', '外派', '培训'],
+    '迁移后用户移除的「出差」不得再次补回');
 });
 
 
@@ -303,7 +332,7 @@ test('C1：关键词命中隐藏卡片，reason=keyword，display:none；诊断 
     settings: { version: 1, minSalaryK: 20, enabled: true },
     companies: [{ name: '字节', reason: 'manual', createdAt: 't0' }],
     jobs: [],
-    keywords: ['外包', '外派', '培训']
+    keywords: ['外包', '外派', '培训', '出差']
   };
   const env = setupContent([kwCard, salaryCard, companyCard], data);
   await flush();
@@ -350,7 +379,7 @@ test('C3：总开关关闭时关键词不过滤；关键词为空数组时不过
   const kwCard = makeCard({ jobId: 'k1', company: '腾讯', title: '高级java外包工程师', salaryText: '40-60K' });
   const data = {
     settings: { version: 1, minSalaryK: 20, enabled: true },
-    companies: [], jobs: [], keywords: ['外包', '外派', '培训']
+    companies: [], jobs: [], keywords: ['外包', '外派', '培训', '出差']
   };
   const env = setupContent([kwCard], data);
   await flush();
@@ -516,7 +545,7 @@ function manageData() {
       { key: 'jobId:j1', jobId: 'j1', company: '阿里', title: 'Java工程师', location: '杭州',
         salaryText: '30-50K', reason: 'manual', createdAt: '2020-01-03T00:00:00.000Z' }
     ],
-    keywords: ['外包', '外派', '培训']
+    keywords: ['外包', '外派', '培训', '出差']
   };
 }
 
@@ -572,19 +601,19 @@ test('D3：关键词添加 / 删除 / 清空二次确认 / 恢复默认，且触
   const env = setupManage(manageData());
   await flush();
   assert.ok(env.el('jkKeywordList').innerHTML.includes('外包'), '初始应渲染默认关键词');
-  assert.equal(env.el('jkKeywordCount').textContent, '3');
+  assert.equal(env.el('jkKeywordCount').textContent, '4');
 
   env.el('jkKeywordInput').value = '  测试  ';
   env.el('jkAddKeyword').fire('click');
   await flush();
   assert.deepEqual(env.calls.addKeyword, ['测试'], 'trim 后调用 addKeyword');
   assert.ok(env.el('jkKeywordList').innerHTML.includes('测试'), '列表应渲染新词');
-  assert.equal(env.el('jkKeywordCount').textContent, '4', '计数应更新');
+  assert.equal(env.el('jkKeywordCount').textContent, '5', '计数应更新');
 
   env.clickRemoveKeyword(' 外 派 ');
   await flush();
   assert.deepEqual(env.calls.removeKeyword, [' 外 派 '], '删除事件委托应传 data 属性原值');
-  assert.equal(env.el('jkKeywordCount').textContent, '3');
+  assert.equal(env.el('jkKeywordCount').textContent, '4');
 
   env.el('jkClearKeywords').fire('click');
   assert.deepEqual(env.calls.clearKeywords, [], '第一次点击不得清空');
@@ -597,7 +626,7 @@ test('D3：关键词添加 / 删除 / 清空二次确认 / 恢复默认，且触
   env.el('jkResetKeywords').fire('click');
   await flush();
   assert.deepEqual(env.calls.resetKeywords, [1]);
-  assert.equal(env.el('jkKeywordCount').textContent, '3');
+  assert.equal(env.el('jkKeywordCount').textContent, '4');
   assert.ok(env.el('jkKeywordList').innerHTML.includes('培训'));
 
   const refreshes = env.messages.filter((m) => m.type === 'BOSS_FILTER_REFRESH');
@@ -809,7 +838,7 @@ function popupData() {
       key: 'jobId:p1', jobId: 'p1', company: '腾讯', title: '中级java开发工程师15-25K',
       location: '北京', salaryText: '', reason: 'manual', createdAt: '2020-01-02T00:00:00.000Z'
     }],
-    keywords: ['外包', '外派', '培训']
+    keywords: ['外包', '外派', '培训', '出差']
   };
 }
 
@@ -922,7 +951,7 @@ test('F4：README 四 Tab / 关键词规则 / 备份边界 / 风控 PUA 字段�
   assert.ok(r.includes('管理页采用**四 Tab 结构**'));
   assert.ok(r.includes('**公司黑名单** / **岗位名称关键字黑名单** / **岗位黑名单** / **备份与恢复**'));
   assert.ok(r.includes('只要包含任一关键词即自动过滤'));
-  assert.ok(r.includes('默认关键词为 **外包、外派、培训**'));
+  assert.ok(r.includes('默认关键词为 **外包、外派、培训、出差**'));
   assert.ok(r.includes('标签 chips + 命中统计'));
   assert.ok(r.includes('**岗位名称关键字黑名单不随备份导出**'));
   assert.ok(r.includes('即使导入文件里含 `keywords` 也会被忽略'));

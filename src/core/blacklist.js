@@ -12,7 +12,7 @@
   var IGNORED_PUNCT_RE = /[\s\u3000()（）\[\]【】·.,，。!！?？\-—_/\\]/g;
   // 岗位名称关键字黑名单的默认词：冻结常量，任何使用方都必须通过 sanitizeKeywords 取独立副本，
   // 避免外部改写污染默认值。
-  var DEFAULT_TITLE_KEYWORDS = Object.freeze(['外包', '外派', '培训']);
+  var DEFAULT_TITLE_KEYWORDS = Object.freeze(['外包', '外派', '培训', '出差']);
 
   /**
    * 生成用于比对的公司名标准化键。

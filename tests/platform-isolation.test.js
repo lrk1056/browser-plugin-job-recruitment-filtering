@@ -503,7 +503,7 @@ test('维度矩阵备份：构建与校验（含 keywords，空数组保留）',
   assert.equal(backup.format, storage.MATRIX_FORMAT);
   assert.equal(backup.platform, 'boss');
   assert.equal(backup.kind, 'keywords');
-  assert.deepEqual(backup.keywords, ['外包', '外派', '培训']);
+  assert.deepEqual(backup.keywords, ['外包', '外派', '培训', '出差']);
   var check = storage.validateBackupFile(backup, storage.MATRIX_FORMAT);
   assert.equal(check.ok, true);
 
