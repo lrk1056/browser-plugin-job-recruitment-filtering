@@ -220,56 +220,28 @@ Chrome / Edge 的 Manifest V3 无法拦截、取消或延迟浏览器原生卸�
 
 ## 平台适配与边界
 
-### 页面识别
+平台差异集中在 `src/content/content.js` 的 `PLATFORM_ADAPTERS`：
 
-- **BOSS**：路径以 `/web/geek/jobs` 或 `/web/geek/recommend` 开头。卡片根节点优先 `.job-card-wrap`，兼容早期 `.job-card-wrapper`。公司名优先 `.boss-name`，地点用 `.company-location`，不要用宽泛的 `[class*="company"]` 先抓，否则容易把地点当公司名。
-- **智联**：推荐页是左右分栏，左侧 `.job-list-panel` 里的 `.job-card` 才是职位卡片，右侧 `.job-detail-panel` 是详情，插件会硬排除。旧版 `joblist-box__item` 等结构作为回退保留。
-- **猎聘**：新版卡片在 `.left-list-box .job-list-item`，字段是 `.job-title` / `.salary` / `.company-name` / `.area`；旧版 `ul.sojob-list > li`、`.sojob-item-main` 作为回退。薪资优先取 `.salary`，避免抓到侧栏相似职位。
+- BOSS：只处理职位列表和推荐列表；卡片优先 `.job-card-wrap`，公司 `.boss-name`，地点 `.company-location`。
+- 智联：推荐页只取左侧 `.job-list-panel` 的 `.job-card`，详情面板排除；旧 `joblist-box__item` 作为回退。
+- 猎聘：新结构取 `.left-list-box .job-list-item`，薪资优先 `.salary`，旧 `sojob-list` 结构回退。
+- 薪资显示「登录查看」「面议」或无法解析时保留，只继续套用公司、岗位和关键字规则。
 
-如果平台改版导致识别失效，只需要调整 `src/content/content.js` 里对应平台的 `PLATFORM_ADAPTERS`，过滤顺序、黑名单和按钮逻辑不用动。
-
-### 注入范围与页面行为
-
-- 内容脚本只注入到 manifest 声明的主域和路径；智联排除 `/jobdetail/*`、`/companydetail/*`、`*/*.htm*`，猎聘排除 `/job/*`、`/a/*`。
-- 悬浮按钮只在招聘列表页、且确实识别到职位卡片时注入；非招聘页即使注入了轻量信标，也不会显示按钮或改动页面。
-- 被隐藏的卡片记录 `data-jk-reason`（`salary` / `company` / `job` / `keyword`），配置变化时只恢复由本插件隐藏的卡片，不会误恢复页面自己隐藏的内容。
-- 注入的 class / id / `data-*` 使用中性 `jk-` 前缀，控制台日志使用 `[jk] scan` 前缀，不出现 `boss` / `filter` 等暴露意图的字样。
-- 悬浮按钮和 Toast 的 `z-index` 控制在 `10000`，避免遮挡平台自己的弹窗和登录框。
-
-### 智联与猎聘的薪资盲区
-
-智联 SEO 城市页和猎聘部分页面会把薪资显示成「登录查看」「-元」或「面议」。这类文本解析不到数值时按 fail-open 保留，只继续套用公司、岗位和关键字规则，不会因为薪资未知被误隐藏。
+平台改版一般只需调 `PLATFORM_ADAPTERS`。内容脚本按 manifest 路径注入；智联排除详情页和 `*/*.htm*`，猎聘排除 `/job/*`、`/a/*`。只有识别到职位卡片才注入悬浮按钮，配置变化时只恢复插件自己隐藏的卡片。
 
 ### 风控与边界说明
 
-#### 为什么不做账号级操作
+插件只做展示层：隐藏 / 恢复卡片，提供两个由用户点击的按钮。它**不**拦截、伪造或重放任何网络请求，**不**调用平台屏蔽或举报接口，**不**模拟登录、沟通、投递，也没有后台脚本或定时任务。请遵守平台服务条款，只用于个人筛选职位。
 
-插件只在页面展示层工作：对职位卡片做 `display:none` 隐藏 / 恢复，注入两个供用户手动点击的按钮。它**不**拦截、伪造或重放任何网络请求，**不**调用平台的官方屏蔽或举报接口，**不**模拟登录、沟通、投递、刷新等行为，也没有后台常驻脚本或定时任务。
-
-平台看到的仍然是同一个用户在同一页面正常浏览，只是部分卡片在浏览器本地被隐藏。请遵守对应平台的服务条款；本插件只用于个人筛选职位信息，不要拿去做批量采集、商业化分发或规避平台管理。
-
-### 权限与数据
-
-- `manifest.json` 只申请 `storage`。
-- 没有 `host_permissions`、`tabs`、`webRequest`、`declarativeNetRequest`、`proxy`、`background`。
-- 独立管理页通过 `options_ui` 注册，不新增权限。
-- 所有配置和黑名单只存在本机 `chrome.storage.local`，不上传、不外发。
-- Popup → 内容脚本的消息使用 `chrome.tabs.sendMessage`。扩展页面给内容脚本发消息不能用 `runtime.sendMessage`，后者到不了内容脚本；这里只读 `tab.id`，不需要 `tabs` 权限。
+权限只有 `storage`；配置和名单只存本机 `chrome.storage.local`，不上传。Popup → 内容脚本用 `chrome.tabs.sendMessage`，只读 `tab.id`；不能用 `runtime.sendMessage`（到不了内容脚本），也不需要 `tabs` 权限。
 
 ## 实现说明
 
-- **核心模块 UMD 化**：`src/core/*.js` 在浏览器挂到 `globalThis.BossFilterCore`，Node 下可以直接 `require()` 做单测。页面按 `font → salary → fields → blacklist → storage → 业务脚本` 顺序加载，没有构建步骤。
-- **DOM 识别回退**：卡片根节点、薪资、标题、公司、地点、jobId 都有多重选择器；最坏情况下从薪资节点或详情链接向上找卡片容器。
-- **Popup 平台探测**：先向当前活动标签页的 `content.js` 发 `BOSS_FILTER_STATS`，响应里带 hostname；招聘页无响应时，再顺序降级向轻量信标发 `BOSS_FILTER_PROBE` 取当前页 URL。每轮探测有 `detectSeq` 序号守卫，标签页切换后的过期响应直接丢弃；`renderPlatformBadge` 做幂等渲染，同一平台态不重复写 DOM。全程不读 `tab.url`、不写共享平台状态。
-- **MutationObserver**：挂在 `documentElement` 上，只监听 `childList + subtree`，不监听 `characterData`。回调里先检查运行时样式是否还在，再按卡片 / 列表容器选择器过滤节点；滚动加载、翻页、筛选切换和站内路由造成的 DOM 替换都会触发防抖重扫。
-- **样式自愈**：站内路由可能替换 `<head>` 并移除 manifest 注入的 `content.css`。`content.js` 内嵌一份与 `content.css` 一致的样式副本，先于按钮注入写入 `#jk-runtime-style`；观察者发现样式节点失联就重建，`popstate` 和每次扫描也会顺带校验。样式文本由 `tests/spa-navigation.test.js` 强制同步。
-- **首屏注入不依赖异步配置**：`init()` 先做一次纯 DOM 的即时首扫，把按钮装上；随后才异步读取 `chrome.storage` 套用真实阈值、开关和黑名单。配置未就绪时 `configReady=false`，卡片一律不隐藏，避免默认 5K 阈值造成闪烁。`document_idle` 注入时 `load` 往往已经派发，所以不再把首扫挂在不可靠的 `load` 事件上。
-- **正确恢复**：每张被隐藏的卡片保存隐藏前的 inline `display`；总开关关闭或配置变化时只恢复带 `data-jk-hidden` 的卡片。黑名单隐藏的卡片不会被误恢复。
-- **薪资解析**：`src/core/salary.js` 是纯函数，支持 K / 万 / 元 / 日薪换算和「以下 / 以上」写法；只有明确解析出下限且低于门槛才隐藏，空文本、面议、异常格式一律放行。`getCardInfo` 只采纳带 k/万/元 单位的数值片段，不会把「经验不限」当成薪资。
-- **字段拆分纯函数**：`src/core/fields.js` 提供 `splitSalaryFromTitle` / `splitLocationFromCompany` / `isLikelyLocationText` / `normalizeJobFields`。content 源头从岗位名里剥薪资、把地点副本补进空字段；Popup 和管理页对历史记录做展示兜底，只改展示、不写回存储。公司名一旦取到非空值就原样保留，不会因为看起来像地点而被清空；展示层会把明显是地点的历史 company 显示为 `—`，不伪装成公司名。删除键始终使用存储原值。
-- **薪资 PUA 字体解码**：BOSS 的薪资数字被替换成 Unicode 私有使用区字符，页面靠 `@font-face` 渲染成数字，脚本读 `textContent` 会拿到加密码点。`src/core/font.js` 按 `数字 = 码点 - 0xE031` 的规律，把 `U+E031~U+E03A` 还原为 `0~9`；映射基点集中在 `PUA_DIGIT_BASE`。content 在提取前解码，Popup 和管理页展示前再兜底解码，所以历史屏蔽记录无需重新屏蔽，乱码会自动显示成明文。解码只作用于本地字符串，不联网、不改页面原始 DOM 文本。
-- **关键字纯函数**：`sanitizeKeywords` / `containsAnyKeyword` / `isTitleBlockedByKeyword` 不依赖 DOM 和 chrome API。包含匹配、忽略大小写与空白，命中时返回原始关键词；空数组不过滤。默认词来自冻结常量 `DEFAULT_TITLE_KEYWORDS`，每次取用都通过 `sanitizeKeywords` 生成独立副本。
-- **诊断通道**：content script 在内存里维护扫描统计，Popup 通过 `BOSS_FILTER_STATS` 读取；不写 storage、不新增权限，日志只在数值变化时输出一条 `[jk] scan`，避免刷屏。
+- 无构建步骤；`src/core/*.js` 为 UMD，浏览器挂 `BossFilterCore`，Node 可直接测试。页面按 `font → salary → fields → blacklist → storage → 业务脚本` 加载。
+- 卡片、薪资、公司等都有选择器回退。`MutationObserver` 监听 `documentElement` 的 `childList + subtree`，滚动、翻页、站内路由后防抖重扫；样式节点丢失会重建 `#jk-runtime-style`。每张隐藏卡片保存原 inline `display`，只恢复自己隐藏的卡片。
+- 薪资门槛只在下限明确低于阈值时隐藏，解析不到就保留。**薪资 PUA 字体解码**：BOSS 的私有区数字按 `数字 = 码点 - 0xE031` 还原，范围 `U+E031~U+E03A`；展示前再兜底解码，历史屏蔽记录无需重新屏蔽，乱码会还原成明文。
+- **字段拆分纯函数**：`fields.js` 从岗位名里拆薪资、从公司字段里补地点，只影响展示，不写回存储；删除键始终使用存储原值。
+- Popup 探测当前页时先看内容脚本统计，无响应再问轻量信标；序号守卫丢弃过期响应，不读 `tab.url`，也不跨平台复用数据。
 
 ## 目录结构
 
