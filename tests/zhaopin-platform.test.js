@@ -145,7 +145,7 @@ function createDocument() {
   return doc;
 }
 
-function makeZhaopinCard({ title, salary, company, location, jobId = '', detailHref = '' } = {}) {
+function makeZhaopinCard({ title, salary, company, location, jobId = '', detailHref = '', agency = false } = {}) {
   // 真实推荐页：职位卡片是 .job-list-panel 内的 .job-card（不再是旧版 joblist-box__item）。
   const card = new El('div', 'job-card');
   if (jobId) card.setAttribute('data-jobid', jobId);
@@ -167,6 +167,53 @@ function makeZhaopinCard({ title, salary, company, location, jobId = '', detailH
   const locationNode = new El('div', 'jobinfo__other-info-item');
   locationNode.textContent = location;
   card.appendChild(locationNode);
+  if (agency) {
+    const agencyNode = new El('span', 'jobinfo__tag');
+    agencyNode.textContent = '代招';
+    card.appendChild(agencyNode);
+  }
+  return card;
+}
+
+/** 新版智联职位卡片（.job-card__*）：代招标签通常是图片，不是文字。 */
+function makeZhaopinNewCard({ title, salary, company, location, jobId = '', labelImages = [] } = {}) {
+  const card = new El('div', 'job-card');
+  if (jobId) card.setAttribute('data-jobid', jobId);
+
+  const titleRow = new El('div', 'job-card__title-row');
+  const titleMain = new El('div', 'job-card__title-main');
+  titleMain.textContent = title;
+  if (labelImages.length) {
+    const labelBox = new El('span', 'job-card__label-img');
+    labelImages.forEach((src) => {
+      const img = new El('img', 'job-card__commercial-label-image');
+      img.setAttribute('src', src);
+      labelBox.appendChild(img);
+    });
+    titleMain.appendChild(labelBox);
+  }
+  titleRow.appendChild(titleMain);
+  const salaryNode = new El('span', 'job-card__salary');
+  salaryNode.textContent = salary;
+  titleRow.appendChild(salaryNode);
+  card.appendChild(titleRow);
+
+  const tags = new El('div', 'job-card__skill-tags');
+  const tag = new El('span', 'job-card__skill-tag');
+  tag.textContent = '本科';
+  tags.appendChild(tag);
+  card.appendChild(tags);
+
+  const companyRow = new El('div', 'job-card__company-row');
+  const companyBox = new El('div', 'job-card__company');
+  const companyNode = new El('a', 'job-card__company-name');
+  companyNode.textContent = company;
+  companyBox.appendChild(companyNode);
+  companyRow.appendChild(companyBox);
+  const locationNode = new El('div', 'job-card__location');
+  locationNode.textContent = location;
+  companyRow.appendChild(locationNode);
+  card.appendChild(companyRow);
   return card;
 }
 
@@ -208,7 +255,16 @@ function runContent({ hostname, cards = [], data, detailCards = [], wrapListPane
     addEventListener() {}
   };
   globalThis.MutationObserver = class { constructor(cb) { this.cb = cb; } observe() {} disconnect() {} };
-  globalThis.chrome = { runtime: { onMessage: { addListener() {}, removeListener() {} } } };
+  var messageListener = null;
+  globalThis.chrome = {
+    runtime: {
+      onMessage: {
+        addListener(fn) { messageListener = fn; },
+        removeListener() {}
+      },
+      sendMessage() {}
+    }
+  };
   if (hostname) globalThis.location = { hostname, href: 'https://' + hostname + '/jobs/' };
   else delete globalThis.location;
 
@@ -243,6 +299,12 @@ function runContent({ hostname, cards = [], data, detailCards = [], wrapListPane
   return {
     doc,
     captured,
+    readStats() {
+      assert.equal(typeof messageListener, 'function', 'content.js 应注册 onMessage 监听器');
+      var response = null;
+      messageListener({ type: 'BOSS_FILTER_STATS' }, {}, function (result) { response = result; });
+      return response;
+    },
     click(button) {
       const listeners = doc._listeners.click || [];
       listeners.forEach((fn) => fn({
@@ -459,6 +521,150 @@ test('智联招聘：面议/无数字薪资按 fail-open 保留，总开关关�
     '总开关关闭应暂停全部规则');
 });
 
+test('智联招聘：代招过滤默认关闭，开启后只隐藏带「代招」标签的岗位', async () => {
+  const tagged = makeZhaopinCard({
+    title: 'Java开发工程师', salary: '25-40K', company: '星海科技',
+    location: '北京·海淀区', jobId: 'agency-1', agency: true
+  });
+  const taggedLow = makeZhaopinCard({
+    title: '前端开发工程师', salary: '8-12K', company: '云图科技',
+    location: '深圳·南山区', agency: true
+  });
+  const titleOnly = makeZhaopinCard({
+    title: '代招Java开发工程师', salary: '25-40K', company: '直招科技', location: '上海·浦东新区'
+  });
+  const low = makeZhaopinCard({
+    title: '测试工程师', salary: '8-12K', company: '启明软件', location: '成都·高新区'
+  });
+  const baseSettings = { version: 1, minSalaryK: 20, enabled: true, hideAgency: false };
+
+  // 默认关闭：标签岗位保持显示，原有薪资 / 标题规则不变。
+  const off = runContent({
+    hostname: 'www.zhaopin.com',
+    cards: [tagged, taggedLow, titleOnly, low],
+    data: { settings: baseSettings, companies: [], jobs: [], keywords: [] }
+  });
+  await flush();
+  assert.notEqual(tagged.getAttribute('data-jk-hidden'), '1', '默认关闭时带代招标签也应保留');
+  assert.equal(taggedLow.getAttribute('data-jk-reason'), 'salary', '默认关闭时仍按原薪资规则隐藏');
+  assert.notEqual(titleOnly.getAttribute('data-jk-hidden'), '1', '标题含「代招」但没有标签，不应被误隐藏');
+  assert.equal(low.getAttribute('data-jk-reason'), 'salary', '无标签的低薪岗位仍按薪资隐藏');
+  assert.equal(off.doc.querySelectorAll('.job-list-panel .job-card').length, 4, '四张卡片都应识别');
+
+  // 开启后：只隐藏带标签的岗位，薪资门槛照常判断。
+  const tagged2 = makeZhaopinCard({
+    title: 'Java开发工程师', salary: '25-40K', company: '星海科技',
+    location: '北京·海淀区', jobId: 'agency-2', agency: true
+  });
+  const titleOnly2 = makeZhaopinCard({
+    title: '代招Java开发工程师', salary: '25-40K', company: '直招科技', location: '上海·浦东新区'
+  });
+  const low2 = makeZhaopinCard({
+    title: '测试工程师', salary: '8-12K', company: '启明软件', location: '成都·高新区'
+  });
+  const on = runContent({
+    hostname: 'www.zhaopin.com',
+    cards: [tagged2, titleOnly2, low2],
+    data: {
+      settings: Object.assign({}, baseSettings, { hideAgency: true }),
+      companies: [], jobs: [], keywords: []
+    }
+  });
+  await flush();
+  assert.equal(tagged2.getAttribute('data-jk-reason'), 'agency', '带标签岗位应按 agency 原因隐藏');
+  assert.equal(tagged2.getAttribute('data-jk-hidden'), '1');
+  assert.notEqual(titleOnly2.getAttribute('data-jk-hidden'), '1', '只匹配标签文本，不扫描标题中的「代招」二字');
+  assert.equal(low2.getAttribute('data-jk-reason'), 'salary', '代招过滤不得改变薪资下限判断');
+  const stats = on.readStats().stats;
+  assert.equal(stats.hiddenByAgency, 1, '代招隐藏应单独计数');
+  assert.equal(stats.hiddenBySalary, 1, '同页薪资隐藏仍独立计数');
+  assert.equal(stats.hiddenByBlacklist, 0);
+});
+
+test('智联新版：代招标签以 tagdaizhao 图片渲染时也能正确隐藏', async () => {
+  const tagged = makeZhaopinNewCard({
+    title: 'JAVA后端开发工程师-IT（北京、上海）', salary: '2.5-4万·15薪',
+    company: '大连杰路管理咨询有限公司', location: '北京 朝阳 亚运村',
+    jobId: 'new-agency-1',
+    labelImages: ['https://img09.zhaopin.com/2012/other/mobile/capp/job/tagdaizhao.png?w=78&h=48&r=3']
+  });
+  const waipai = makeZhaopinNewCard({
+    title: 'Java开发工程师', salary: '2.5-4万',
+    company: '星海科技', location: '北京 海淀 上地', jobId: 'new-agency-2',
+    labelImages: ['https://img09.zhaopin.com/2012/other/mobile/capp/position/ui24/tag_JD_waipai.png?w=48&h=48&r=3']
+  });
+  const env = runContent({
+    hostname: 'www.zhaopin.com',
+    cards: [tagged, waipai],
+    data: {
+      settings: { version: 1, minSalaryK: 20, enabled: true, hideAgency: true },
+      companies: [], jobs: [], keywords: []
+    }
+  });
+  await flush();
+
+  assert.equal(tagged.getAttribute('data-jk-card'), '1', '新版卡片应被识别');
+  assert.equal(tagged.getAttribute('data-jk-hidden'), '1', '图片代招标签应触发隐藏');
+  assert.equal(tagged.getAttribute('data-jk-reason'), 'agency');
+  assert.notEqual(waipai.getAttribute('data-jk-hidden'), '1', '其它图片标签（如外派）不应被当成代招');
+  assert.equal(env.readStats().stats.hiddenByAgency, 1);
+
+  // 新版 .job-card__title-main 等字段也要能参与岗位黑名单记录。
+  env.click(tagged.querySelector('[data-jk-action="job"]'));
+  await flush();
+  assert.equal(env.captured.jobs[0].title, 'JAVA后端开发工程师-IT（北京、上海）');
+  assert.equal(env.captured.jobs[0].company, '大连杰路管理咨询有限公司');
+  assert.equal(env.captured.jobs[0].salaryText, '2.5-4万', '新版 .job-card__salary 应被识别');
+});
+
+test('智联招聘：代招过滤关闭后恢复，总开关仍拥有最高优先级', async () => {
+  const settings = { version: 1, minSalaryK: 20, enabled: true, hideAgency: false };
+  const offTagged = makeZhaopinCard({
+    title: 'Java开发工程师', salary: '25-40K', company: '星海科技',
+    location: '北京·海淀区', agency: true
+  });
+  runContent({
+    hostname: 'www.zhaopin.com', cards: [offTagged],
+    data: { settings, companies: [], jobs: [], keywords: [] }
+  });
+  await flush();
+  assert.notEqual(offTagged.getAttribute('data-jk-hidden'), '1', '关闭代招过滤后带标签岗位应恢复');
+
+  const disabledCard = makeZhaopinCard({
+    title: 'Java开发工程师', salary: '25-40K', company: '星海科技',
+    location: '北京·海淀区', agency: true
+  });
+  runContent({
+    hostname: 'www.zhaopin.com', cards: [disabledCard],
+    data: {
+      settings: { version: 1, minSalaryK: 20, enabled: false, hideAgency: true },
+      companies: [], jobs: [], keywords: []
+    }
+  });
+  await flush();
+  assert.notEqual(disabledCard.getAttribute('data-jk-hidden'), '1', '总开关关闭时暂停代招过滤');
+});
+
+test('代招过滤只在智联生效：BOSS 卡片即使带同名标签也不受影响', async () => {
+  const bossCard = makeBossCard();
+  const label = new El('span', 'jobinfo__tag');
+  label.textContent = '代招';
+  bossCard.appendChild(label);
+  const env = runContent({
+    hostname: 'www.zhipin.com',
+    cards: [bossCard],
+    data: {
+      settings: { version: 1, minSalaryK: 20, enabled: true, hideAgency: true },
+      companies: [], jobs: [], keywords: []
+    }
+  });
+  await flush();
+  assert.equal(bossCard.getAttribute('data-jk-card'), '1', 'BOSS 卡片仍正常识别');
+  assert.notEqual(bossCard.getAttribute('data-jk-hidden'), '1', 'BOSS 不启用代招过滤');
+  assert.equal(bossCard.getAttribute('data-jk-reason'), null);
+  assert.equal(env.doc.querySelectorAll('.jk-actions').length, 1);
+});
+
 // ── 3. 真实 DOM 路径与作用域约束 ────────────────────────────
 
 test('智联推荐页真实结构：只识别 .job-list-panel 内的 .job-card', async () => {
@@ -550,6 +756,17 @@ test('静态配置：智联作用域与卡片路径对齐真实 DOM，BOSS 分�
   assert.ok(zhaopinBlock.includes("excludeScopeSelector: '.job-detail-panel'"), '应排除详情面板');
   assert.ok(zhaopinBlock.includes("'.job-list-panel .job-card'"), '首选卡片路径应为列表容器内的 job-card');
   assert.ok(zhaopinBlock.includes("containerSelectors: ['.job-list-panel'"), '列表容器应作为观察容器');
+  const agencyAt = js.indexOf("agencyLabelText: '代招'");
+  const liepinStart = js.indexOf('liepin: {');
+  assert.ok(agencyAt > zhaopinStart && agencyAt < liepinStart, '代招标签只应在智联适配层声明');
+  assert.ok(!bossBlock.includes('agencyLabelText'), 'BOSS 分支不得启用代招过滤');
+  assert.equal((js.match(/agencyLabelText: '代招'/g) || []).length, 1,
+    '代招标签只能声明一次，猎聘等其它平台不得启用');
+  const imageMarkerAt = js.indexOf("agencyLabelImageMarkers: ['tagdaizhao']");
+  assert.ok(imageMarkerAt > zhaopinStart && imageMarkerAt < liepinStart,
+    'tagdaizhao 图片标记只应在智联适配层声明');
+  assert.equal((js.match(/agencyLabelImageMarkers: \['tagdaizhao'\]/g) || []).length, 1,
+    '代招图片标记只能声明一次');
   assert.ok(!bossBlock.includes('listScopeSelector') && !bossBlock.includes('excludeScopeSelector'),
     'BOSS 分支不得引入作用域约束（零变化）');
   assert.ok(js.includes('isInExcludedScope') && js.includes('isInListScope') && js.includes('isListScopeActive'),

@@ -153,6 +153,83 @@ test('三 Tab：HTML role / aria / data-tab / aria-controls / 文案逐字完整
   assert.ok(!/\shidden/.test(jobTag), 'panelJob 初始不得 hidden');
 });
 
+test('薪资门槛：面议过滤开关位于同一面板，并与当前平台设置绑定', () => {
+  const html = read(POPUP_HTML);
+  const start = html.indexOf('id="minSalaryInput"');
+  const toggle = html.indexOf('id="hideNegotiableToggle"');
+  const hint = html.indexOf('id="salaryHint"');
+  assert.ok(start > -1 && toggle > start && hint > toggle,
+    '面议过滤开关应位于最低薪资输入与提示文案之间');
+  assert.ok(html.includes('面议过滤'), 'Popup 应显示「面议过滤」标签');
+  assert.ok(html.includes('隐藏薪资为「面议」的岗位'), '开关应说明具体行为');
+  assert.ok(/id="hideNegotiableToggle"[^>]*aria-label="面议过滤"/.test(html),
+    '开关输入应有可访问名称');
+
+  const js = stripComments(read(POPUP_JS));
+  assert.ok(js.includes("$('hideNegotiableToggle')"), 'Popup 应读取面议过滤开关');
+  assert.ok(js.includes("data.settings.hideNegotiable === true"), '渲染时应按设置恢复开关状态');
+  assert.ok(/setSettings\(\{ hideNegotiable: event\.target\.checked \}, currentPlatform\)/.test(js),
+    '切换时必须按当前平台持久化 hideNegotiable');
+});
+
+test('薪资门槛：代招过滤开关只在智联展示，并按当前平台保存', () => {
+  const html = read(POPUP_HTML);
+  const negotiable = html.indexOf('id="hideNegotiableToggle"');
+  const agency = html.indexOf('id="hideAgencyToggle"');
+  const hint = html.indexOf('id="salaryHint"');
+  assert.ok(negotiable > -1 && agency > negotiable && hint > agency,
+    '代招过滤开关应位于面议过滤之后、提示文案之前');
+  assert.ok(html.includes('代招过滤'), 'Popup 应显示「代招过滤」标签');
+  assert.ok(html.includes('隐藏带「代招」标签的岗位'), '开关应说明具体行为');
+  assert.ok(/id="agencyFilterRow"[^>]*hidden/.test(html), '非智联平台默认隐藏代招过滤行');
+  assert.ok(/id="hideAgencyToggle"[^>]*aria-label="代招过滤"/.test(html),
+    '代招开关输入应有可访问名称');
+
+  const js = stripComments(read(POPUP_JS));
+  assert.ok(js.includes("$('hideAgencyToggle')"), 'Popup 应读取代招过滤开关');
+  assert.ok(js.includes("data.settings.hideAgency === true"), '渲染时应按设置恢复开关状态');
+  assert.ok(js.includes("currentPlatform !== 'zhaopin'"), '保存前应确认当前平台为智联');
+  assert.ok(/setSettings\(\{ hideAgency: event\.target\.checked \}, currentPlatform\)/.test(js),
+    '切换时必须按当前平台持久化 hideAgency');
+  assert.ok(/\.salary-toggle-row\[hidden\]\s*\{[^}]*display:\s*none/.test(read(POPUP_CSS)),
+    '代招行 hidden 时必须真正隐藏，不能被 display:flex 覆盖');
+});
+
+test('运行时：代招过滤只在智联显示，保存到智联并通知内容脚本', async () => {
+  const data = sampleData();
+  data.settings.hideAgency = false;
+  const env = setupPopup(data, { hostname: 'www.zhaopin.com' });
+  await flush();
+
+  assert.equal(env.el('agencyFilterRow').hidden, false, '智联页面应显示代招过滤行');
+  assert.equal(env.el('hideAgencyToggle').checked, false, '默认应关闭代招过滤');
+  const tabMessagesBefore = env.calls.tabMessages.length;
+
+  env.el('hideAgencyToggle').checked = true;
+  env.el('hideAgencyToggle').fire('change', { target: { checked: true } });
+  await flush();
+
+  assert.deepEqual(env.calls.settings, [
+    { patch: { hideAgency: true }, platform: 'zhaopin' }
+  ], '应只保存代招开关到智联');
+  assert.equal(data.settings.hideAgency, true, '存储层应收到 true');
+  assert.equal(env.el('hideAgencyToggle').checked, true, '刷新后开关应保持选中');
+  assert.ok(env.el('salaryHint').textContent.includes('带「代招」标签的职位也会隐藏'),
+    '提示文案应同步代招过滤状态');
+  assert.ok(env.calls.tabMessages.slice(tabMessagesBefore)
+    .some((item) => item.msg && item.msg.type === 'BOSS_FILTER_REFRESH'),
+  '切换后应通知内容脚本重新过滤');
+
+  // 非智联平台不展示，也不应写入代招设置。
+  const bossEnv = setupPopup(sampleData());
+  await flush();
+  assert.equal(bossEnv.el('agencyFilterRow').hidden, true, 'BOSS 页面不应展示代招过滤');
+  bossEnv.el('hideAgencyToggle').checked = true;
+  bossEnv.el('hideAgencyToggle').fire('change', { target: { checked: true } });
+  await flush();
+  assert.deepEqual(bossEnv.calls.settings, [], '非智联平台不得写入 hideAgency');
+});
+
 test('三 Tab：CSS 新增规则齐备、[hidden] 守卫存在、list-count 保留', () => {
   const css = read(POPUP_CSS);
   ['.popup-tabs', '.popup-tab', '.popup-tab.is-active', '.popup-tab:focus-visible', '.popup-panel[hidden]']
@@ -223,7 +300,7 @@ class El {
 }
 
 /** 搭建 Popup 运行环境：预设真实 HTML 的 data-tab 属性，执行 IIFE 并返回调用记录。 */
-function setupPopup(data) {
+function setupPopup(data, options = {}) {
   const els = new Map();
   const domReady = [];
   const blobs = new Map();
@@ -231,6 +308,7 @@ function setupPopup(data) {
   const calls = {
     getAllData: 0, writes: [], messages: [], tabsCreate: [], windowOpen: [],
     removes: [], adds: [], clears: [], imports: [], builds: [], downloads: [],
+    settings: [],
     // QA 复核：补上 tabs 通道调用记录，避免 runtime.sendMessage mock 掩盖真实断链。
     tabMessages: []
   };
@@ -301,7 +379,20 @@ function setupPopup(data) {
       },
       sendMessage(tabId, msg, cb) {
         calls.tabMessages.push({ tabId, msg: clone(msg) });
-        if (typeof cb === 'function') cb({ ok: false });
+        if (typeof cb !== 'function') return;
+        if (options.hostname && msg && msg.type === 'BOSS_FILTER_STATS') {
+          cb({
+            ok: true,
+            platform: options.platform || 'zhaopin',
+            hostname: options.hostname,
+            stats: options.stats || {
+              scanned: 0, hiddenBySalary: 0, hiddenByBlacklist: 0,
+              hiddenByKeyword: 0, hiddenByAgency: 0, salaryUnrecognized: 0
+            }
+          });
+          return;
+        }
+        cb({ ok: false });
       }
     }
   };
@@ -312,7 +403,11 @@ function setupPopup(data) {
     },
     async getAllData() { calls.getAllData += 1; return clone(data); },
     subscribe(fn) { subscribeCbs.push(fn); return () => {}; },
-    async setSettings() { calls.writes.push('setSettings'); },
+    async setSettings(patch, platform) {
+      calls.writes.push('setSettings');
+      calls.settings.push({ patch: clone(patch), platform });
+      data.settings = { ...data.settings, ...patch };
+    },
     async addCompany(name) {
       calls.writes.push('addCompany');
       calls.adds.push(name);
@@ -468,6 +563,31 @@ test('运行时：Tab 切换零写 storage、零读 storage、零发消息；ref
   assert.equal(env.el('panelJob').hidden, true, 'refresh 后岗位面板仍应隐藏');
   assert.equal(env.el('tabKeyword').getAttribute('aria-selected'), 'true');
   assert.deepEqual(env.calls.writes, [], 'refresh 也不得写 storage');
+});
+
+test('运行时：面议过滤开关保存到当前平台，刷新后保持选中并通知内容脚本', async () => {
+  const data = sampleData();
+  data.settings.hideNegotiable = false;
+  const env = setupPopup(data);
+  await flush();
+
+  assert.equal(env.el('hideNegotiableToggle').checked, false, '默认应关闭面议过滤');
+  const tabMessagesBefore = env.calls.tabMessages.length;
+
+  env.el('hideNegotiableToggle').checked = true;
+  env.el('hideNegotiableToggle').fire('change', { target: { checked: true } });
+  await flush();
+
+  assert.deepEqual(env.calls.settings, [
+    { patch: { hideNegotiable: true }, platform: 'boss' }
+  ], '应只保存面议开关到当前平台');
+  assert.equal(data.settings.hideNegotiable, true, '存储层应收到 true');
+  assert.equal(env.el('hideNegotiableToggle').checked, true, '刷新后开关应保持选中');
+  assert.ok(env.el('salaryHint').textContent.includes('薪资为「面议」的职位也会隐藏'),
+    '提示文案应同步面议过滤状态');
+  assert.ok(env.calls.tabMessages.slice(tabMessagesBefore)
+    .some((item) => item.msg && item.msg.type === 'BOSS_FILTER_REFRESH'),
+  '切换后应通知内容脚本重新过滤');
 });
 
 test('运行时：关键字 Tab 展示计数与标签；两个管理页入口都会把 keyword 传给管理页', async () => {

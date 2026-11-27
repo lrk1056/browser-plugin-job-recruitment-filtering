@@ -87,8 +87,23 @@ test('设置（阈值与开关）按平台隔离且互不覆盖', async () => {
   const zhaopin = await storage.getSettings('zhaopin');
   assert.equal(boss.minSalaryK, 20);
   assert.equal(boss.enabled, true);
+  assert.equal(boss.hideNegotiable, false, '面议过滤默认关闭');
+  assert.equal(boss.hideAgency, false, '代招过滤默认关闭');
   assert.equal(zhaopin.minSalaryK, 12);
   assert.equal(zhaopin.enabled, false);
+  assert.equal(zhaopin.hideNegotiable, false);
+  assert.equal(zhaopin.hideAgency, false);
+
+  // 面议过滤按平台隔离，不得串到智联。
+  await storage.setSettings({ hideNegotiable: true }, 'boss');
+  assert.equal((await storage.getSettings('boss')).hideNegotiable, true);
+  assert.equal((await storage.getSettings('zhaopin')).hideNegotiable, false);
+
+  // 代招过滤按平台隔离：只写入智联，不影响其它平台。
+  await storage.setSettings({ hideAgency: true }, 'zhaopin');
+  assert.equal((await storage.getSettings('zhaopin')).hideAgency, true);
+  assert.equal((await storage.getSettings('boss')).hideAgency, false);
+  assert.equal((await storage.getSettings('liepin')).hideAgency, false);
 
   // 再次局部更新 boss，不应影响 zhaopin
   await storage.setSettings({ minSalaryK: 30 }, 'boss');

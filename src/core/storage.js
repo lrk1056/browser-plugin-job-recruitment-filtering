@@ -5,9 +5,9 @@
  * {
  *   settings: {
  *     platforms: {
- *       boss:     { minSalaryK: 5, enabled: true },
- *       zhaopin:  { minSalaryK: 5, enabled: true },
- *       liepin:   { minSalaryK: 5, enabled: true }
+ *       boss:     { minSalaryK: 5, enabled: true, hideNegotiable: false, hideAgency: false },
+ *       zhaopin:  { minSalaryK: 5, enabled: true, hideNegotiable: false, hideAgency: false },
+ *       liepin:   { minSalaryK: 5, enabled: true, hideNegotiable: false, hideAgency: false }
  *     }
  *   },
  *   platforms: {
@@ -33,7 +33,7 @@
   'use strict';
 
   var STORAGE_KEY = 'bossFilterData';
-  var DEFAULT_SETTINGS = { minSalaryK: 5, enabled: true };
+  var DEFAULT_SETTINGS = { minSalaryK: 5, enabled: true, hideNegotiable: false, hideAgency: false };
   // 岗位关键字默认值版本：v2 在旧默认词「外包 / 外派 / 培训」后追加「出差」。
   // 只迁移仍包含全部旧默认词、且尚未出现「出差」的列表；用户清空或自定义的列表不补。
   var KEYWORD_DEFAULTS_VERSION = 2;
@@ -102,26 +102,40 @@
 
   /**
    * 清洗配置：阈值限定 0~1000，非法值回退默认。
+   * hideNegotiable 缺省为 false，兼容旧数据：旧版本没有这个字段时保持原有的
+   * 「面议保留」行为；只有显式 true 才隐藏面议岗位。
+   * hideAgency 同样缺省为 false，且仅在智联适配层识别「代招」标签时生效。
    * @param {*} raw 原始配置
-   * @returns {{minSalaryK: number, enabled: boolean}} 合法配置
+   * @returns {{minSalaryK: number, enabled: boolean, hideNegotiable: boolean, hideAgency: boolean}} 合法配置
    */
   function sanitizeSettings(raw) {
     var data = raw && typeof raw === 'object' ? raw : {};
     var min = Number(data.minSalaryK);
     return {
       minSalaryK: Number.isFinite(min) && min >= 0 && min <= 1000 ? min : DEFAULT_SETTINGS.minSalaryK,
-      enabled: typeof data.enabled === 'boolean' ? data.enabled : DEFAULT_SETTINGS.enabled
+      enabled: typeof data.enabled === 'boolean' ? data.enabled : DEFAULT_SETTINGS.enabled,
+      hideNegotiable: typeof data.hideNegotiable === 'boolean'
+        ? data.hideNegotiable
+        : DEFAULT_SETTINGS.hideNegotiable,
+      hideAgency: typeof data.hideAgency === 'boolean'
+        ? data.hideAgency
+        : DEFAULT_SETTINGS.hideAgency
     };
   }
 
   /**
-   * 规范化单平台设置：只取 minSalaryK / enabled，忽略其它字段。
+   * 规范化单平台设置：只取 minSalaryK / enabled / hideNegotiable / hideAgency，忽略其它字段。
    * @param {*} raw 原始设置
-   * @returns {{minSalaryK: number, enabled: boolean}} 合法设置
+   * @returns {{minSalaryK: number, enabled: boolean, hideNegotiable: boolean, hideAgency: boolean}} 合法设置
    */
   function normalizePlatformSettings(raw) {
     var clean = sanitizeSettings(raw);
-    return { minSalaryK: clean.minSalaryK, enabled: clean.enabled };
+    return {
+      minSalaryK: clean.minSalaryK,
+      enabled: clean.enabled,
+      hideNegotiable: clean.hideNegotiable,
+      hideAgency: clean.hideAgency
+    };
   }
 
   /**

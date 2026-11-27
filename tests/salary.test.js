@@ -97,6 +97,19 @@ test('shouldHideBySalary：/月 写法的阈值边界', () => {
   assert.equal(salary.shouldHideBySalary('20-50k', 20), false, '下限恰好等于阈值应保留');
 });
 
+test('isNegotiableSalaryText：只认面议，不扩大「不限」语义', () => {
+  assert.equal(salary.isNegotiableSalaryText('面议'), true);
+  assert.equal(salary.isNegotiableSalaryText(' 面 议 '), true, '空白不影响识别');
+  assert.equal(salary.isNegotiableSalaryText('面议·13薪'), true, '面议后带薪数后缀仍属于面议');
+  assert.equal(salary.isNegotiableSalaryText('面议/月'), true);
+  assert.equal(salary.isNegotiableSalaryText('面议15-25K'), false, '带数值时不按面议处理');
+  assert.equal(salary.isNegotiableSalaryText('面议/15-25K'), false, '后缀出现数值区间时不得误判');
+  assert.equal(salary.isNegotiableSalaryText('不限'), false, '不把「不限」扩大成面议');
+  assert.equal(salary.isNegotiableSalaryText('经验不限'), false);
+  assert.equal(salary.isNegotiableSalaryText(''), false);
+  assert.equal(salary.isNegotiableSalaryText(null), false);
+});
+
 test('shouldHideBySalary：fail-open 脏数据矩阵一律保留', () => {
   // 无法明确解析出数值下限的输入全部放行，杜绝解析异常导致整页职位被误杀。
   ['', '面议', '不限', 'abc', '--', '123', '经验不限', null, undefined].forEach((text) => {

@@ -318,7 +318,49 @@ test('content.js：面议与经验不限卡片不被误隐藏（原「不限」�
   var stats = env.readStats();
   assert.equal(stats.stats.scanned, 2);
   assert.equal(stats.stats.hiddenBySalary, 0);
-  assert.equal(stats.stats.salaryUnrecognized, 2, '两张卡片薪资均未识别，应计入诊断');
+  assert.equal(stats.stats.salaryUnrecognized, 1, '面议现在是可识别的薪资文本；经验不限仍计入未识别');
+});
+
+test('content.js：面议过滤开关只隐藏面议岗位，且不影响原有薪资下限判断', async () => {
+  var negotiableCard = makeCard({ jobId: 'q1', company: 'A公司', title: '产品经理', location: '北京', salaryText: '面议' });
+  var lowCard = makeCard({ jobId: 'q2', company: 'B公司', title: '开发', location: '上海', salaryText: '16-21K' });
+  var highCard = makeCard({ jobId: 'q3', company: 'C公司', title: '架构师', location: '深圳', salaryText: '30-50K' });
+  var env = setupContentScript([negotiableCard, lowCard, highCard], { minSalaryK: 20 });
+  await flush();
+
+  // 默认关闭：保持原有的 fail-open 行为，面议保留，低薪仍按下限隐藏。
+  assert.equal(isHidden(negotiableCard), false, '默认关闭时面议应保留');
+  assert.equal(isHidden(lowCard), true, '原有薪资下限过滤仍应生效');
+  assert.equal(isHidden(highCard), false);
+
+  env.updateSettings({ hideNegotiable: true });
+  await flush();
+  assert.equal(isHidden(negotiableCard), true, '开启后薪资为面议的岗位应隐藏');
+  assert.equal(reasonOf(negotiableCard), 'salary', '面议隐藏计入薪资原因');
+  assert.equal(isHidden(lowCard), true, '面议开关不得改变低薪判断');
+  assert.equal(isHidden(highCard), false, '高于阈值的岗位仍保留');
+  assert.equal(env.readStats().stats.hiddenBySalary, 2, '面议与低薪合计计入薪资隐藏');
+
+  // 阈值设为 0 只关闭下限过滤，不应顺手关闭独立的面议过滤。
+  env.updateSettings({ minSalaryK: 0 });
+  await flush();
+  assert.equal(isHidden(negotiableCard), true, '阈值 0 时面议过滤仍按自身开关生效');
+  assert.equal(isHidden(lowCard), false, '阈值 0 时低薪恢复');
+  assert.equal(isHidden(highCard), false);
+
+  // 关闭面议过滤并恢复阈值：面议恢复，低薪继续按原规则隐藏。
+  env.updateSettings({ hideNegotiable: false, minSalaryK: 20 });
+  await flush();
+  assert.equal(isHidden(negotiableCard), false, '关闭面议过滤后恢复原有保留行为');
+  assert.equal(isHidden(lowCard), true, '恢复阈值后低薪继续隐藏');
+  assert.equal(isHidden(highCard), false);
+
+  // 总开关仍然拥有最高优先级：暂停全部规则，包括面议过滤。
+  env.updateSettings({ enabled: false, hideNegotiable: true });
+  await flush();
+  assert.equal(isHidden(negotiableCard), false, '总开关关闭时面议过滤暂停');
+  assert.equal(isHidden(lowCard), false, '总开关关闭时薪资过滤暂停');
+  assert.equal(env.readStats().stats.hiddenBySalary, 0);
 });
 
 test('content.js：薪资节点 16-21K/月 按阈值过滤而非被缩放成 0.02K', async () => {

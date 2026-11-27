@@ -354,6 +354,22 @@ test('B1 响应渲染：三类隐藏合计 3+4+2=9，salaryUnrecognized 不计�
   assert.equal(env.el('keywordHitStats').textContent, '关键词命中 2 条', '关键词命中必须保留');
 });
 
+test('B1b 响应渲染：代招隐藏计入总数，但不影响关键词命中统计', async () => {
+  const env = setupEnv({
+    response: {
+      ok: true,
+      stats: {
+        scanned: 20, hiddenBySalary: 1, hiddenByBlacklist: 2,
+        hiddenByKeyword: 3, hiddenByAgency: 4, salaryUnrecognized: 1
+      }
+    }
+  });
+  await flush();
+  assert.equal(env.el('scanStats').textContent, '本次已扫描 20 / 隐藏 10',
+    '隐藏数 = salary+blacklist+keyword+agency');
+  assert.equal(env.el('keywordHitStats').textContent, '关键词命中 3 条');
+});
+
 test('B2 隐藏数三类分别计入：单独 keyword / 单独 salary / 全零', async () => {
   const scenarios = [
     [{ scanned: 30, hiddenBySalary: 0, hiddenByBlacklist: 0, hiddenByKeyword: 7, salaryUnrecognized: 99 },

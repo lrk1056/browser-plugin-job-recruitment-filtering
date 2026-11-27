@@ -128,10 +128,11 @@
         '[class*="joblist-item"]'
       ],
       fieldSelectors: {
-        salary: ['.jobinfo__salary', '.sal', '.job-salary', '[class*="salary"]'],
-        title: ['.jobinfo__name', '.jname', '.job-title', '.jobname', '[class*="job-name"]', 'h3'],
-        company: ['.companyinfo__name', '.cname', '.company-name', '[class*="company-name"]', '[class*="company"]'],
-        location: ['.jobinfo__other-info-item', '.area .shrink-0', '.joblist-item-bot .area', '[class*="location"]', '[class*="area"]']
+        // 新版列表使用 .job-card__*；旧版推荐页与 SEO 页仍保留 .jobinfo__* 等类名。
+        salary: ['.job-card__salary', '.jobinfo__salary', '.sal', '.job-salary', '[class*="salary"]'],
+        title: ['.job-card__title-main', '.jobinfo__name', '.jname', '.job-title', '.jobname', '[class*="job-name"]', 'h3'],
+        company: ['.job-card__company-name', '.companyinfo__name', '.cname', '.company-name', '[class*="company-name"]', '[class*="company"]'],
+        location: ['.job-card__location', '.jobinfo__other-info-item', '.area .shrink-0', '.joblist-item-bot .area', '[class*="location"]', '[class*="area"]']
       },
       jobIdAttrs: [
         'data-jobid',
@@ -144,6 +145,10 @@
       detailLinkSelector: 'a[href*="/jobdetail/"], a[href*="job_detail"], a[href*="/job/"]',
       detailIdPattern: /\/jobdetail\/([^/?#\s]+)/i,
       queryIdPattern: /[?&](?:jobId|jobid|positionId)=([^&#\s]+)/i,
+      // 智联部分岗位带「代招」标签；新版列表把它渲染成图片，旧版 / A-B 页面也可能是文本。
+      // 只有适配层声明这些标识的平台才支持代招过滤。
+      agencyLabelText: '代招',
+      agencyLabelImageMarkers: ['tagdaizhao'],
       containerSelectors: ['.job-list-panel', '.positionlist', '.j_joblist', '.joblist-box']
     },
     liepin: {
@@ -312,6 +317,7 @@
     hiddenBySalary: 0,
     hiddenByBlacklist: 0,
     hiddenByKeyword: 0,
+    hiddenByAgency: 0,
     salaryUnrecognized: 0
   };
   var lastDiagnosticKey = '';
@@ -737,6 +743,83 @@
   }
 
   /**
+   * 从薪资节点提取明确写着「面议」的展示文本，供「面议过滤」开关使用。
+   * 只检查薪资节点，不扫描整张卡片，避免把「经验不限」等非薪资文案误当面议。
+   * @param {string} text 薪资节点原始文本（已解码 PUA）
+   * @returns {string} 面议文本；不是面议时为空串
+   */
+  function parseNegotiableSalary(text) {
+    if (typeof salaryApi.isNegotiableSalaryText !== 'function') {
+      return '';
+    }
+    var raw = cleanText(text);
+    return raw && salaryApi.isNegotiableSalaryText(raw) ? raw : '';
+  }
+
+  /**
+   * 卡片内是否带有平台声明的「代招」标签。
+   * 只在适配层显式声明 agencyLabelText 的平台启用（目前仅智联），且只认完整的
+   * 标签文本，不把标题里出现「代招」两个字当成标签。岗位名 / 公司名等字段节点
+   * 本身即使恰好叫「代招」也不计入，但会继续检查它们的子节点，兼容标签嵌在
+   * 信息行里的结构。
+   * @param {Element} card 卡片节点
+   * @returns {boolean} 是否带代招标签
+   */
+  function hasAgencyLabel(card) {
+    var label = platform.agencyLabelText;
+    var imageMarkers = platform.agencyLabelImageMarkers || [];
+    if ((!label && !imageMarkers.length) || !card || !card.children) {
+      return false;
+    }
+    // 地点信息行有可能就是承载「代招」标签的节点，因此不排除 location；
+    // 薪资、岗位名、公司名本身恰好叫「代招」时不能当成标签。
+    var excluded = [];
+    ['salary', 'title', 'company'].forEach(function (key) {
+      var node = findFirst(card, FIELD_SELECTORS[key] || []);
+      if (node) {
+        excluded.push(node);
+      }
+    });
+    function isAgencyImage(node) {
+      if (!imageMarkers.length || String(node.tagName || '').toUpperCase() !== 'IMG') {
+        return false;
+      }
+      var src = [
+        node.getAttribute('src'),
+        node.getAttribute('data-src'),
+        node.getAttribute('srcset'),
+        node.src
+      ].join(' ').toLowerCase();
+      return imageMarkers.some(function (marker) {
+        return src.indexOf(String(marker).toLowerCase()) !== -1;
+      });
+    }
+    var found = false;
+    function walk(node) {
+      if (found || !node || node.nodeType !== 1) {
+        return;
+      }
+      if (isAgencyImage(node)) {
+        found = true;
+        return;
+      }
+      if (label && excluded.indexOf(node) === -1 && cleanText(node.textContent) === label) {
+        found = true;
+        return;
+      }
+      var children = node.children || [];
+      for (var i = 0; i < children.length; i += 1) {
+        walk(children[i]);
+        if (found) {
+          return;
+        }
+      }
+    }
+    walk(card);
+    return found;
+  }
+
+  /**
    * 解析卡片中的结构化信息（带 WeakMap 缓存）。
    * @param {Element} card 卡片节点
    * @returns {{jobId: string, company: string, title: string, location: string, salaryText: string}}
@@ -750,12 +833,18 @@
     var companyNode = findFirst(card, FIELD_SELECTORS.company);
     var locationNode = findFirst(card, FIELD_SELECTORS.location);
 
-    // 优先从专门的薪资节点提取，其次回退整张卡片文本；两条路径都只接受明确的数值薪资片段。
+    // 优先从专门的薪资节点提取，其次回退整张卡片文本；数值薪资只接受明确片段，
+    // 「面议」则只在薪资节点上单独保留，供可选的「面议过滤」判断。
     // 不再从整卡片文本提取「不限/面议」，也不再把任意 span 文本当作薪资，
     // 避免「经验不限」「3-5年经验」被误判为薪资而触发隐藏。
     // 关键：先解码 PUA 字体字符，再交给薪资解析，否则加密码点无法命中 SALARY_NUM_RE，
     // 会走到 fail-open 全放行，导致薪资过滤在真实页面失效；新屏蔽记录也会存成乱码。
     var salaryText = salaryNode ? parseExplicitSalary(decodeFontText(salaryNode.textContent)) : '';
+    // 面议没有数值，parseExplicitSalary 会返回空串；这里单独保留薪资节点里的
+    // 「面议」原文，供「面议过滤」开关判断，同时不改变原有的数值下限过滤口径。
+    if (!salaryText && salaryNode) {
+      salaryText = parseNegotiableSalary(decodeFontText(salaryNode.textContent));
+    }
     if (!salaryText) {
       salaryText = parseExplicitSalary(decodeFontText(card.textContent));
     }
@@ -947,7 +1036,7 @@
   /**
    * 隐藏卡片，并记录隐藏前的 display 以便正确恢复。
    * @param {Element} card 卡片节点
-   * @param {string} reason 隐藏原因：salary / company / job / keyword
+   * @param {string} reason 隐藏原因：salary / company / job / keyword / agency
    */
   function hideCard(card, reason) {
     if (card.getAttribute('data-jk-hidden') !== '1') {
@@ -976,8 +1065,8 @@
 
   /**
    * 汇总当前已知卡片的过滤诊断数据（只统计仍连接在文档中的卡片）。
-   * hiddenByBlacklist 只统计 company / job；keyword 单独计入 hiddenByKeyword。
-   * @returns {{scanned: number, hiddenBySalary: number, hiddenByBlacklist: number, hiddenByKeyword: number, salaryUnrecognized: number}} 快照
+   * hiddenByBlacklist 只统计 company / job；keyword 与 agency 分别单独计数。
+   * @returns {{scanned: number, hiddenBySalary: number, hiddenByBlacklist: number, hiddenByKeyword: number, hiddenByAgency: number, salaryUnrecognized: number}} 快照
    */
   function collectDiagnostics() {
     var snapshot = {
@@ -985,6 +1074,7 @@
       hiddenBySalary: 0,
       hiddenByBlacklist: 0,
       hiddenByKeyword: 0,
+      hiddenByAgency: 0,
       salaryUnrecognized: 0
     };
     knownCards.forEach(function (card) {
@@ -998,6 +1088,8 @@
           snapshot.hiddenBySalary += 1;
         } else if (reason === 'keyword') {
           snapshot.hiddenByKeyword += 1;
+        } else if (reason === 'agency') {
+          snapshot.hiddenByAgency += 1;
         } else {
           snapshot.hiddenByBlacklist += 1;
         }
@@ -1018,7 +1110,7 @@
     diagnostics = collectDiagnostics();
     var key = [diagnostics.scanned, diagnostics.hiddenBySalary,
       diagnostics.hiddenByBlacklist, diagnostics.hiddenByKeyword,
-      diagnostics.salaryUnrecognized].join('/');
+      diagnostics.hiddenByAgency, diagnostics.salaryUnrecognized].join('/');
     if (key === lastDiagnosticKey) {
       return;
     }
@@ -1027,6 +1119,7 @@
       ', hiddenSalary=' + diagnostics.hiddenBySalary +
       ', hiddenBlacklist=' + diagnostics.hiddenByBlacklist +
       ', hiddenKeyword=' + diagnostics.hiddenByKeyword +
+      ', hiddenAgency=' + diagnostics.hiddenByAgency +
       ', salaryUnrecognized=' + diagnostics.salaryUnrecognized);
   }
 
@@ -1061,6 +1154,20 @@
     var hit = blacklistApi.containsAnyKeyword(info.title, state.keywords);
     if (hit) {
       hideCard(card, 'keyword');
+      return;
+    }
+    // 面议过滤是独立于薪资下限的开关：只隐藏明确写着「面议」的岗位，
+    // 不改变 shouldHideBySalary 的判断，也不把「不限」等文本扩大成面议。
+    if (state.settings.hideNegotiable === true &&
+        typeof salaryApi.isNegotiableSalaryText === 'function' &&
+        salaryApi.isNegotiableSalaryText(info.salaryText)) {
+      hideCard(card, 'salary');
+      return;
+    }
+    // 代招过滤只在智联适配层声明 agencyLabelText 时生效；关闭时完全不参与判断，
+    // 后续薪资门槛仍按原规则执行。
+    if (state.settings.hideAgency === true && hasAgencyLabel(card)) {
+      hideCard(card, 'agency');
       return;
     }
     if (salaryApi.shouldHideBySalary(info.salaryText, state.settings.minSalaryK)) {

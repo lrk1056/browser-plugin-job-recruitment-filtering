@@ -35,6 +35,23 @@
     return text.toLowerCase();
   }
 
+  /** 明确以「面议」开头、允许「面议·13薪」等后缀的文本。 */
+  var NEGOTIABLE_ONLY_RE = /^面议(?:[/·（(].*)?$/;
+  /** 后缀里若出现真实薪资信号（单位 / 区间），仍交给数值下限规则。 */
+  var NUMERIC_SALARY_SIGNAL_RE = /\d+(?:\.\d+)?(?:k|万|元)|\d+(?:\.\d+)?[-~～〜﹣－—–−﹘至到]\d+/i;
+
+  /**
+   * 判断薪资文本是否明确为「面议」。
+   * 只认面议，不把「不限」「经验不限」等扩大成面议语义；带数值薪资的文本
+   * （例如「面议15-25K」）仍交给数值下限规则处理，避免影响原有判断。
+   * @param {string} input 原始薪资文本
+   * @returns {boolean} 是否明确为面议
+   */
+  function isNegotiableSalaryText(input) {
+    var normalized = normalizeSalaryText(input);
+    return NEGOTIABLE_ONLY_RE.test(normalized) && !NUMERIC_SALARY_SIGNAL_RE.test(normalized);
+  }
+
   /**
    * 根据文本单位计算换算系数，统一换算为「K/月」。
    * @param {string} text 规范化后的文本
@@ -133,7 +150,7 @@
    *
    * 采用 fail-open（保守放行）策略：只有明确解析出数值下限、且下限 < 阈值时才隐藏。
    * 空文本、面议/不限、异常格式、脏数据等一律保留，避免解析失败导致整页职位被误杀；
-   * 这也与用户原始需求「面议保留」一致。
+   * 面议是否隐藏由独立开关控制，本函数不改变原有下限判断。
    *
    * @param {string} salaryText 卡片上的薪资文本
    * @param {number} thresholdK 用户设定的最低薪资（单位 K）
@@ -153,6 +170,7 @@
 
   var api = {
     normalizeSalaryText: normalizeSalaryText,
+    isNegotiableSalaryText: isNegotiableSalaryText,
     parseSalaryInfo: parseSalaryInfo,
     parseSalaryLowerBoundK: parseSalaryLowerBoundK,
     shouldHideBySalary: shouldHideBySalary
@@ -164,6 +182,7 @@
   if (typeof module !== 'undefined' && module.exports) {
     module.exports = {
       normalizeSalaryText: normalizeSalaryText,
+      isNegotiableSalaryText: isNegotiableSalaryText,
       parseSalaryInfo: parseSalaryInfo,
       parseSalaryLowerBoundK: parseSalaryLowerBoundK,
       shouldHideBySalary: shouldHideBySalary

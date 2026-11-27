@@ -278,6 +278,48 @@ body {
   font-size: 12px;
 }
 
+/* 面议 / 代招过滤：与最低薪资放在同一面板，视觉上保持同一分组 */
+.salary-toggle-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid #eef2f7;
+}
+
+/* 代招过滤只在智联展示；[hidden] 必须压过上面的 display:flex */
+.salary-toggle-row[hidden] {
+  display: none;
+}
+
+.salary-toggle-copy {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.salary-toggle-label {
+  color: #374151;
+  font-weight: 500;
+}
+
+.salary-toggle-desc {
+  color: var(--text-muted);
+  font-size: 10px;
+}
+
+.switch-panel .switch-track {
+  background: #cbd5e1;
+}
+
+.switch-panel input:focus-visible + .switch-track {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
 .hint {
   margin: 10px 0 0;
   padding: 8px 10px;

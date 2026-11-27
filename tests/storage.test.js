@@ -68,13 +68,19 @@ test('createDefaultData：每次返回独立深拷贝', () => {
 test('sanitizeSettings：合法值与非法值回退', () => {
   assert.deepEqual(
     storage.sanitizeSettings({ minSalaryK: 30, enabled: false }),
-    { minSalaryK: 30, enabled: false }
+    { minSalaryK: 30, enabled: false, hideNegotiable: false, hideAgency: false }
   );
   assert.equal(storage.sanitizeSettings({ minSalaryK: -1 }).minSalaryK, 5);
   assert.equal(storage.sanitizeSettings({ minSalaryK: 2000 }).minSalaryK, 5);
   assert.equal(storage.sanitizeSettings({ minSalaryK: 'abc' }).minSalaryK, 5);
   assert.equal(storage.sanitizeSettings({ minSalaryK: 0 }).minSalaryK, 0, '阈值 0 合法');
   assert.equal(storage.sanitizeSettings({ enabled: 'yes' }).enabled, true, '非法 enabled 回退默认');
+  assert.equal(storage.sanitizeSettings({}).hideNegotiable, false, '面议过滤默认关闭');
+  assert.equal(storage.sanitizeSettings({ hideNegotiable: true }).hideNegotiable, true);
+  assert.equal(storage.sanitizeSettings({ hideNegotiable: 'yes' }).hideNegotiable, false, '非法值回退默认');
+  assert.equal(storage.sanitizeSettings({}).hideAgency, false, '代招过滤默认关闭');
+  assert.equal(storage.sanitizeSettings({ hideAgency: true }).hideAgency, true);
+  assert.equal(storage.sanitizeSettings({ hideAgency: 'yes' }).hideAgency, false, '非法值回退默认');
 });
 
 

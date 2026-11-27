@@ -67,6 +67,26 @@
           <span class="salary-unit">K</span>
         </div>
       </div>
+      <div class="salary-toggle-row">
+        <div class="salary-toggle-copy">
+          <span class="salary-toggle-label">面议过滤</span>
+          <span class="salary-toggle-desc">隐藏薪资为「面议」的岗位</span>
+        </div>
+        <label class="switch switch-panel" title="开启后隐藏薪资为「面议」的岗位">
+          <input type="checkbox" id="hideNegotiableToggle" aria-label="面议过滤">
+          <span class="switch-track"><span class="switch-thumb"></span></span>
+        </label>
+      </div>
+      <div class="salary-toggle-row" id="agencyFilterRow" hidden>
+        <div class="salary-toggle-copy">
+          <span class="salary-toggle-label">代招过滤</span>
+          <span class="salary-toggle-desc">隐藏带「代招」标签的岗位</span>
+        </div>
+        <label class="switch switch-panel" title="开启后隐藏智联列表中带「代招」标签的岗位">
+          <input type="checkbox" id="hideAgencyToggle" aria-label="代招过滤">
+          <span class="switch-track"><span class="switch-thumb"></span></span>
+        </label>
+      </div>
       <p id="salaryHint" class="hint">低于 5K 的职位将自动隐藏</p>
       <div class="scan-stats-row">
         <span id="scanStats" class="scan-stats">本次已扫描 0 / 隐藏 0（请在职位列表页打开）</span>

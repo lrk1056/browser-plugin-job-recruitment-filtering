@@ -1,5 +1,5 @@
 /**
- * Popup 交互逻辑：阈值设置与关键字外显、黑名单双 Tab 展示（企业黑名单纯展示）、
+ * Popup 交互逻辑：阈值设置、面议 / 代招过滤与关键字外显、黑名单 Tab 展示（企业黑名单纯展示）、
  * 岗位黑名单管理、公司/岗位两类 JSON 导入导出与卸载前手动备份提醒。
  * 依赖 blacklist.js 与 storage.js（经典脚本按顺序加载）。
  */
@@ -319,6 +319,11 @@
     if (empty) {
       empty.hidden = known;
     }
+    // 代招是智联特有标签：开关只在智联页面出现，其它平台和默认页不展示。
+    var agencyRow = $('agencyFilterRow');
+    if (agencyRow) {
+      agencyRow.hidden = !(known && platform === 'zhaopin');
+    }
     var host = $('noPlatformHost');
     if (host) {
       host.textContent = currentHost || '当前页面';
@@ -487,7 +492,8 @@
               applyDetectedPlatform(response.platform, response.hostname);
               var keywordCount = Number(stats.hiddenByKeyword) || 0;
               var hiddenCount = (Number(stats.hiddenBySalary) || 0) +
-                (Number(stats.hiddenByBlacklist) || 0) + keywordCount;
+                (Number(stats.hiddenByBlacklist) || 0) + keywordCount +
+                (Number(stats.hiddenByAgency) || 0);
               label.textContent = '本次已扫描 ' + stats.scanned + ' / 隐藏 ' + hiddenCount;
               setKeywordHit(keywordCount);
             } else {
@@ -518,12 +524,27 @@
   function renderSettings(data) {
     $('toggleEnabled').checked = data.settings.enabled;
     $('minSalaryInput').value = String(data.settings.minSalaryK);
+    var hideNegotiable = $('hideNegotiableToggle');
+    if (hideNegotiable) {
+      hideNegotiable.checked = data.settings.hideNegotiable === true;
+    }
+    var hideAgency = $('hideAgencyToggle');
+    if (hideAgency) {
+      hideAgency.checked = data.settings.hideAgency === true;
+    }
     var stateBadge = $('toggleState');
     stateBadge.textContent = data.settings.enabled ? '已开启' : '已关闭';
     stateBadge.className = data.settings.enabled ? 'badge badge-green' : 'badge badge-gray';
+    var hint = '低于 ' + data.settings.minSalaryK + 'K 的职位将自动隐藏';
+    if (data.settings.hideNegotiable === true) {
+      hint += '；薪资为「面议」的职位也会隐藏';
+    }
+    if (platformKnown && currentPlatform === 'zhaopin' && data.settings.hideAgency === true) {
+      hint += '；带「代招」标签的职位也会隐藏';
+    }
     $('salaryHint').textContent = data.settings.enabled
-      ? '低于 ' + data.settings.minSalaryK + 'K 的职位将自动隐藏'
-      : '当前已暂停过滤，黑名单与薪资规则均不生效';
+      ? hint
+      : '当前已暂停过滤，所有规则均不生效';
   }
 
   /**
@@ -808,6 +829,38 @@
         showStatus('保存失败：' + err.message, 'error');
       }
     });
+
+    var hideNegotiableToggle = $('hideNegotiableToggle');
+    if (hideNegotiableToggle) {
+      hideNegotiableToggle.addEventListener('change', async function (event) {
+        try {
+          await storageApi.setSettings({ hideNegotiable: event.target.checked }, currentPlatform);
+          await refresh();
+          notifyContent();
+          showStatus(event.target.checked ? '已开启面议过滤' : '已关闭面议过滤', 'success');
+        } catch (err) {
+          showStatus('保存失败：' + err.message, 'error');
+        }
+      });
+    }
+
+    var hideAgencyToggle = $('hideAgencyToggle');
+    if (hideAgencyToggle) {
+      hideAgencyToggle.addEventListener('change', async function (event) {
+        // 防御性判断：开关只在智联页面可见，其它平台不写入该设置。
+        if (!platformKnown || currentPlatform !== 'zhaopin') {
+          return;
+        }
+        try {
+          await storageApi.setSettings({ hideAgency: event.target.checked }, currentPlatform);
+          await refresh();
+          notifyContent();
+          showStatus(event.target.checked ? '已开启代招过滤' : '已关闭代招过滤', 'success');
+        } catch (err) {
+          showStatus('保存失败：' + err.message, 'error');
+        }
+      });
+    }
 
     /* 企业黑名单在 Popup 中只展示；添加 / 删除 / 清空请到管理页。 */
     $('jobList').addEventListener('click', async function (event) {
